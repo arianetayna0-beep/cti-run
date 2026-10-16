@@ -1,7 +1,42 @@
 <script setup>
-import { onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '../stores/authStore.js'
+
+const router = useRouter()
+const authStore = useAuthStore()
+
+const email = ref('')
+const password = ref('')
+const errorMessage = ref('')
+const isLoading = ref(false)
 
 const emit = defineEmits(['irParaHome'])
+
+// Função de submissão ligada ao backend Spring Boot
+const handleLogin = async () => {
+  errorMessage.value = ''
+  
+  if (!email.value || !password.value) {
+    errorMessage.value = 'Por favor, preencha o e-mail e a senha.'
+    return
+  }
+
+  try {
+    isLoading.value = true
+    // Chama a store para autenticar no Spring Boot (JWT)
+    await authStore.login({
+      email: email.value,
+      password: password.value
+    })
+    // Só redireciona se a autenticação for bem-sucedida
+    router.push('/dashboard')
+  } catch (error) {
+    errorMessage.value = 'Credenciais inválidas ou erro ao ligar ao servidor.'
+  } finally {
+    isLoading.value = false
+  }
+}
 
 // Inicializa o canvas de partículas no fundo da página
 onMounted(() => {
@@ -40,7 +75,8 @@ onMounted(() => {
         const dx = a.x - b.x, dy = a.y - b.y
         const dist = Math.sqrt(dx * dx + dy * dy)
         if (dist < 130) {
-          ctx.strokeStyle = `rgba(90,150,130,${0.14 * (1 - dist / 130)})`
+          const alpha = 0.14 * (1 - dist / 130)
+          ctx.strokeStyle = `rgba(90,150,130,${alpha})`
           ctx.lineWidth = 1
           ctx.beginPath()
           ctx.moveTo(a.x, a.y)
@@ -71,7 +107,7 @@ onMounted(() => {
     <!-- Canvas de partículas ao fundo -->
     <canvas id="bg-canvas" class="absolute inset-0 h-full w-full pointer-events-none z-0"></canvas>
 
-    <!-- Gradiente de overlay para contraste sutil -->
+    <!-- Gradiente de overlay para contraste subtil -->
     <div class="absolute inset-0 bg-gradient-to-b from-[#0a0a08]/40 via-transparent to-[#0a0a08] pointer-events-none z-0"></div>
 
     <!-- Container do Card de Login -->
@@ -92,12 +128,15 @@ onMounted(() => {
         <p class="text-sm text-neutral-400">Entre com suas credenciais do CTI RUN</p>
       </div>
 
-      <form @submit.prevent class="space-y-4">
+      <!-- Formulário com chamada correta de autenticação -->
+      <form @submit.prevent="handleLogin" class="space-y-4">
         <div>
           <label class="block text-xs font-semibold text-neutral-300 mb-1 uppercase tracking-wider">E-mail</label>
           <input 
+            v-model="email"
             type="email" 
             placeholder="seu@email.com" 
+            required
             class="w-full px-4 py-3 bg-white/[0.03] border border-white/10 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:border-[#5a9682] transition text-sm"
           />
         </div>
@@ -105,18 +144,24 @@ onMounted(() => {
         <div>
           <label class="block text-xs font-semibold text-neutral-300 mb-1 uppercase tracking-wider">Senha</label>
           <input 
+            v-model="password"
             type="password" 
             placeholder="••••••••" 
+            required
             class="w-full px-4 py-3 bg-white/[0.03] border border-white/10 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:border-[#5a9682] transition text-sm"
           />
         </div>
 
-        <router-link
-          to="/dashboard"
-          class="block w-full text-center bg-[#5a9682] hover:bg-[#4a7d6c] active:scale-95 text-[#0a0a08] font-bold py-3 rounded-xl transition shadow-lg shadow-[#5a9682]/20 cursor-pointer text-sm"
+        <!-- Mensagem de erro caso o login falhe -->
+        <p v-if="errorMessage" class="text-xs text-red-400 text-center font-medium">{{ errorMessage }}</p>
+
+        <button
+          type="submit"
+          :disabled="isLoading"
+          class="w-full text-center bg-[#5a9682] hover:bg-[#4a7d6c] active:scale-95 text-[#0a0a08] font-bold py-3 rounded-xl transition shadow-lg shadow-[#5a9682]/20 cursor-pointer text-sm disabled:opacity-50"
         >
-          Entrar
-        </router-link>
+          {{ isLoading ? 'A entrar...' : 'Entrar' }}
+        </button>
       </form>
 
       <div class="text-center pt-2">
