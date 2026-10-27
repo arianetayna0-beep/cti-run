@@ -22,4 +22,23 @@ api.interceptors.request.use(
   }
 )
 
+// Interceptor de Resposta: se o token expirou ou é inválido, desloga e volta ao login
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status
+    const url = error.config?.url || ''
+    const eLogin = url.includes('/auth/login')
+    const tinhaToken = !!localStorage.getItem('cti_token')
+
+    // 401 no login = senha errada: deixa o LoginView mostrar o erro, sem redirecionar
+    if (status === 401 && !eLogin && tinhaToken) {
+      localStorage.removeItem('cti_token')
+      localStorage.removeItem('cti_usuario')
+      window.location.href = '/login'
+    }
+    return Promise.reject(error)
+  }
+)
+
 export default api
