@@ -1,30 +1,30 @@
 package com.example.cti.security;
 
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.example.cti.model.User;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.security.Key;
-import java.util.Date;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Service
 public class TokenService {
+
+    private static final String ISSUER = "api-senai";
 
     @Value("${api.security.token.secret:minha-chave-secreta-super-segura-aqui}")
     private String secret;
 
     public String generateToken(User user) {
         try {
-            Key key = Keys.hmacShaKeyFor(secret.getBytes());
-            return Jwts.builder()
-                    .setSubject(user.getEmail())
-                    .setIssuedAt(new Date())
-                    .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 2))
-                    .signWith(key, SignatureAlgorithm.HS256)
-                    .compact();
+            return JWT.create()
+                    .withIssuer(ISSUER)
+                    .withSubject(user.getEmail())
+                    .withExpiresAt(Instant.now().plus(2, ChronoUnit.HOURS))
+                    .sign(Algorithm.HMAC256(secret));
         } catch (Exception e) {
             throw new RuntimeException("Erro ao gerar o token JWT", e);
         }
@@ -32,14 +32,12 @@ public class TokenService {
 
     public String validateToken(String token) {
         try {
-            Key key = Keys.hmacShaKeyFor(secret.getBytes());
-            return Jwts.parserBuilder()
-                    .setSigningKey(key)
+            return JWT.require(Algorithm.HMAC256(secret))
+                    .withIssuer(ISSUER)
                     .build()
-                    .parseClaimsJws(token)
-                    .getBody()
+                    .verify(token)
                     .getSubject();
-        } catch (Exception e) {
+        } catch (JWTVerificationException e) {
             return "";
         }
     }

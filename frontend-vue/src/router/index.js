@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/authStore.js'
 // Importação de todas as páginas
 import HomeView from '../views/HomeView.vue'
 import LoginView from '../views/LoginView.vue'
+import CadastroView from '../views/CadastroView.vue' // <-- Importado aqui
 import DashboardView from '../views/DashboardView.vue'
 import UploadView from '../views/UploadView.vue'
 import RelatoriosView from '../views/RelatoriosView.vue'
@@ -12,6 +13,7 @@ import GraficosView from '../views/GraficosView.vue'
 const routes = [
   { path: '/', name: 'Home', component: HomeView },
   { path: '/login', name: 'Login', component: LoginView },
+  { path: '/cadastro', name: 'Cadastro', component: CadastroView }, // <-- Rota adicionada aqui
   
   // Rotas protegidas que exigem login (meta: { requiresAuth: true })
   { 

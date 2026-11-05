@@ -1,8 +1,11 @@
 package com.example.cti.controller;
 
+import com.example.cti.dto.ClienteDTO;
 import com.example.cti.model.Cliente;
 import com.example.cti.repository.ClienteRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -12,18 +15,27 @@ import java.util.List;
 @CrossOrigin(origins = "*")
 public class ClienteController {
 
-    @Autowired
-    private ClienteRepository clienteRepository;
+    private final ClienteRepository clienteRepository;
 
-    // Endpoint GET: Lista todos os clientes cadastrados no banco
-    @GetMapping
-    public List<Cliente> listarClientes() {
-        return clienteRepository.findAll();
+    public ClienteController(ClienteRepository clienteRepository) {
+        this.clienteRepository = clienteRepository;
     }
 
-    // Endpoint POST: Salva um novo cliente vindo do processamento ou cadastro
+    @GetMapping
+    public ResponseEntity<List<Cliente>> listarClientes() {
+        List<Cliente> clientes = clienteRepository.findAll();
+        return ResponseEntity.ok(clientes);
+    }
+
     @PostMapping
-    public Cliente salvarCliente(@RequestBody Cliente cliente) {
-        return clienteRepository.save(cliente);
+    public ResponseEntity<Cliente> salvarCliente(@RequestBody @Valid ClienteDTO clienteDTO) {
+        Cliente cliente = new Cliente();
+        cliente.setCodigoCTI(clienteDTO.getCodigoCTI());
+        cliente.setSegmento(clienteDTO.getSegmento());
+        cliente.setNivel(clienteDTO.getNivel());
+        cliente.setFaixaFaturamento(clienteDTO.getFaixaFaturamento());
+
+        Cliente novoCliente = clienteRepository.save(cliente);
+        return ResponseEntity.status(HttpStatus.CREATED).body(novoCliente);
     }
 }

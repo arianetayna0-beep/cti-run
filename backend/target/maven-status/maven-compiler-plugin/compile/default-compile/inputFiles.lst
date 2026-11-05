@@ -1,7 +1,9 @@
 C:\Users\arian\OneDrive\Documentos\Desktop\Projeto-integrador\backend\src\main\java\com\example\cti\config\SecurityConfig.java
+C:\Users\arian\OneDrive\Documentos\Desktop\Projeto-integrador\backend\src\main\java\com\example\cti\controller\AuthController.java
 C:\Users\arian\OneDrive\Documentos\Desktop\Projeto-integrador\backend\src\main\java\com\example\cti\controller\ClienteController.java
 C:\Users\arian\OneDrive\Documentos\Desktop\Projeto-integrador\backend\src\main\java\com\example\cti\CtiApplication.java
 C:\Users\arian\OneDrive\Documentos\Desktop\Projeto-integrador\backend\src\main\java\com\example\cti\dto\AuthenticationDTO.java
+C:\Users\arian\OneDrive\Documentos\Desktop\Projeto-integrador\backend\src\main\java\com\example\cti\dto\ClienteDTO.java
 C:\Users\arian\OneDrive\Documentos\Desktop\Projeto-integrador\backend\src\main\java\com\example\cti\dto\LoginResponseDTO.java
 C:\Users\arian\OneDrive\Documentos\Desktop\Projeto-integrador\backend\src\main\java\com\example\cti\model\Cliente.java
 C:\Users\arian\OneDrive\Documentos\Desktop\Projeto-integrador\backend\src\main\java\com\example\cti\model\Consultor.java
