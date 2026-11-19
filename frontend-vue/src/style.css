@@ -3,3 +3,103 @@
 /* Diga ao Tailwind v4 para escutar todos os arquivos Vue e HTML */
 @source "./**/*.vue";
 @source "./index.html";
+
+/* Fundo comum da area autenticada, igual ao Dashboard. */
+.cti-fundo {
+	background:
+		radial-gradient(ellipse 80% 55% at 50% 0%, #e2ece5 0%, rgba(226, 236, 229, 0) 70%),
+		#f7f9f7;
+}
+
+/* Superficie comum das areas autenticadas, alinhada a Home e Login. */
+.cti-page {
+	background:
+		radial-gradient(ellipse 75% 45% at 50% 0%, rgba(226, 236, 229, 0.95), transparent 70%),
+		#f7f9f7 !important;
+	color: #1f2f27 !important;
+}
+
+.cti-page .backdrop-blur-md {
+	backdrop-filter: none !important;
+}
+
+.cti-page [class*="bg-[#0a0a08"],
+.cti-page [class*="bg-white/[0.03]"],
+.cti-page [class*="bg-white/[0.02]"],
+.cti-page [class*="bg-white/[0.05]"] {
+	background-color: rgba(255, 255, 255, 0.82) !important;
+}
+
+.cti-page [class*="border-white"] {
+	border-color: rgba(47, 93, 69, 0.12) !important;
+}
+
+.cti-page [class*="text-white"] {
+	color: #1f2f27 !important;
+}
+
+.cti-page [class*="text-neutral-300"],
+.cti-page [class*="text-neutral-400"],
+.cti-page [class*="text-neutral-500"] {
+	color: #718078 !important;
+}
+
+.cti-page [class*="text-[#8fc0ae]"] {
+	color: #477653 !important;
+}
+
+.cti-page [class*="bg-[#5a9682]"] {
+	background-color: #315e43 !important;
+}
+
+.cti-page [class*="bg-[#3fb890]"] {
+	background-color: rgba(77, 138, 99, 0.14) !important;
+}
+
+.cti-page [class*="text-[#6ee7b7]"] {
+	color: #477c59 !important;
+}
+
+.cti-page input {
+	background: rgba(255, 255, 255, 0.78) !important;
+	color: #1f2f27 !important;
+	border-color: rgba(47, 93, 69, 0.16) !important;
+}
+
+.cti-page input::placeholder {
+	color: #9aa79d !important;
+}
+
+.cti-page input:focus {
+	border-color: #4d8a63 !important;
+	box-shadow: 0 0 0 3px rgba(77, 138, 99, 0.12) !important;
+}
+
+.cti-page .cti-page-nav a {
+	color: #718078;
+	transition: color 160ms ease;
+}
+
+.cti-page .cti-page-nav a:hover,
+.cti-page .cti-page-nav a[aria-current="page"] {
+	color: #315e43;
+}
+
+.cti-page .cti-dark-panel {
+	background: #2d3f38 !important;
+	color: white !important;
+}
+
+.cti-page .cti-dark-panel [class*="text-white"] {
+	color: white !important;
+}
+
+.cti-page > .bg-gradient-to-b {
+	background: linear-gradient(to bottom, rgba(247, 249, 247, 0.2), rgba(247, 249, 247, 0.92)) !important;
+}
+
+@media (max-width: 640px) {
+	.cti-page .cti-page-nav {
+		display: none;
+	}
+}

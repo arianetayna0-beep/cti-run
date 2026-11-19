@@ -1,267 +1,286 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useSpreadsheetStore } from '../stores/spreadsheetStore'
+import AuthenticatedLayout from '../layouts/AuthenticatedLayout.vue'
 
 const store = useSpreadsheetStore()
+const router = useRouter()
+
+const voltar = () => (window.history.length > 1 ? router.back() : router.push('/dashboard'))
+
+const filtros = ['Todos', 'Produção', 'Desempenho', 'Insumos', 'Gestão']
 const filtroAtivo = ref('Todos')
+const busca = ref('')
 
 // Lista simulada de relatórios (caso queira manter histórico visual junto com os dados reais)
 const relatorios = ref([
   { id: 1, nome: 'Relatório de Produção Industrial - Junho', tipo: 'Produção', data: '14/06/2026', status: 'Concluído', tamanho: '2.4 MB' },
   { id: 2, nome: 'Fechamento de Turno e Eficiência', tipo: 'Desempenho', data: '12/06/2026', status: 'Concluído', tamanho: '1.8 MB' },
   { id: 3, nome: 'Análise de Insumos e Desperdícios', tipo: 'Insumos', data: '10/06/2026', status: 'Processando', tamanho: '3.1 MB' },
-  { id: 4, nome: 'Consolidado de Metas Semanais', tipo: 'Gestão', data: '05/06/2026', status: 'Concluído', tamanho: '950 KB' },
+  { id: 4, nome: 'Consolidado de Metas Semanais', tipo: 'Gestão', data: '05/06/2026', status: 'Concluído', tamanho: '950 KB' }
 ])
 
-// Canvas de partículas ao fundo mantendo a identidade visual do CTI RUN
-onMounted(() => {
-  const canvas = document.getElementById('bg-canvas')
-  if (!canvas) return
-  const ctx = canvas.getContext('2d')
-  let w, h, points
-
-  function resize() {
-    w = canvas.width = canvas.offsetWidth
-    h = canvas.height = canvas.offsetHeight
-  }
-
-  function initPoints() {
-    const count = Math.floor((w * h) / 9000)
-    points = Array.from({ length: count }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 0.25,
-      vy: (Math.random() - 0.5) * 0.25,
-      r: Math.random() * 1.2 + 0.5
-    }))
-  }
-
-  function step() {
-    ctx.clearRect(0, 0, w, h)
-    for (const p of points) {
-      p.x += p.vx
-      p.y += p.vy
-      if (p.x < 0 || p.x > w) p.vx *= -1
-      if (p.y < 0 || p.y > h) p.vy *= -1
-    }
-    for (let i = 0; i < points.length; i++) {
-      for (let j = i + 1; j < points.length; j++) {
-        const a = points[i], b = points[j]
-        const dx = a.x - b.x, dy = a.y - b.y
-        const dist = Math.sqrt(dx * dx + dy * dy)
-        if (dist < 130) {
-          ctx.strokeStyle = `rgba(90,150,130,${0.14 * (1 - dist / 130)})`
-          ctx.lineWidth = 1
-          ctx.beginPath()
-          ctx.moveTo(a.x, a.y)
-          ctx.lineTo(b.x, b.y)
-          ctx.stroke()
-        }
-      }
-    }
-    for (const p of points) {
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    requestAnimationFrame(step)
-  }
-
-  window.addEventListener('resize', () => { resize(); initPoints(); })
-  resize()
-  initPoints()
-  step()
+const relatoriosFiltrados = computed(() => {
+  const termo = busca.value.trim().toLowerCase()
+  return relatorios.value.filter(
+    (r) =>
+      (filtroAtivo.value === 'Todos' || r.tipo === filtroAtivo.value) &&
+      (!termo || r.nome.toLowerCase().includes(termo))
+  )
 })
+
+const metricas = computed(() => [
+  { rotulo: 'Total de registros', valor: store.totalRecords, nota: 'linhas lidas da planilha', cor: 'text-[#1f2f27]' },
+  { rotulo: 'Registros válidos', valor: store.validRecords?.length ?? 0, nota: 'passaram nas validações', cor: 'text-[#4d8a63]' },
+  { rotulo: 'Registros com erro', valor: store.invalidCount, nota: 'precisam de correção', cor: 'text-red-500' },
+  { rotulo: 'Taxa de sucesso', valor: `${store.successRate}%`, nota: 'de registros válidos', cor: 'text-[#4d8a63]' }
+])
 </script>
 
 <template>
-  <main class="relative min-h-screen overflow-hidden bg-[#0a0a08] text-white font-['Inter',sans-serif]">
-    
-    <!-- Canvas de partículas ao fundo -->
-    <canvas id="bg-canvas" class="absolute inset-0 h-full w-full pointer-events-none z-0"></canvas>
-
-    <!-- Gradiente de overlay -->
-    <div class="absolute inset-0 bg-gradient-to-b from-[#0a0a08]/40 via-transparent to-[#0a0a08] pointer-events-none z-0"></div>
-
-    <div class="relative z-10 max-w-6xl mx-auto px-6 py-8">
-
-      <!-- Cabeçalho da Página / Voltar ao Dashboard -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-10">
-        <div class="flex items-center gap-3">
-          <router-link 
-            to="/dashboard" 
-            class="w-9 h-9 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center hover:bg-white/[0.1] transition-colors"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M19 12H5M12 19l-7-7 7-7"/>
-            </svg>
-          </router-link>
-          <div>
-            <h1 class="font-['Sora',sans-serif] text-xl font-semibold tracking-tight">Relatórios Gerenciais</h1>
-            <p class="text-xs text-neutral-400">Acesse, filtre e exporte os relatórios gerados pelas planilhas</p>
+  <AuthenticatedLayout active="relatorios">
+    <div class="relative space-y-7 p-6 lg:p-10">
+      <!-- Cabeçalho (igual ao do Dashboard) -->
+      <header class="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div>
+          <div class="mb-4 flex items-center gap-3">
+            <button
+              type="button"
+              @click="voltar"
+              class="inline-flex items-center gap-2 rounded-full border border-[#2f5d45]/15 bg-white px-4 py-1.5 text-sm font-medium text-[#2f5d45] shadow-sm transition-colors hover:bg-[#f1f6f2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4d8a63]"
+            >
+              <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 12H5" /><path d="M11 18l-6-6 6-6" />
+              </svg>
+              Voltar
+            </button>
+            <span class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-medium text-[#4d8a63] shadow-[0_4px_16px_rgba(47,93,69,0.12)]">
+              <span class="h-2 w-2 rounded-full" :class="store.hasData ? 'bg-[#4d8a63]' : 'bg-slate-300'"></span>
+              {{ store.hasData ? 'Validação ativa' : 'Aguardando planilha' }}
+            </span>
           </div>
+          <h1 class="text-3xl font-bold tracking-tight text-[#1f2f27] lg:text-4xl">Relatórios gerenciais</h1>
+          <p class="mt-1.5 max-w-xl text-[15px] text-slate-500">
+            Acesse, filtre e exporte os relatórios gerados pelas planilhas.
+          </p>
         </div>
 
-        <div class="flex items-center gap-3">
-          <router-link 
-            to="/upload" 
-            class="bg-[#5a9682] hover:bg-[#4a7d6c] text-[#0a0a08] text-xs font-medium px-4 py-2.5 rounded-xl transition-colors flex items-center gap-2 shadow-lg shadow-[#5a9682]/20"
-          >
-            <span>Nova Importação</span>
-          </router-link>
-        </div>
-      </div>
+        <router-link
+          to="/upload"
+          class="inline-flex items-center gap-2 self-start rounded-xl bg-[#2f5d45] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#2f5d45]/25 transition-colors hover:bg-[#274e3a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4d8a63] md:self-auto"
+        >
+          Nova importação
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14" /><path d="M13 6l6 6-6 6" />
+          </svg>
+        </router-link>
+      </header>
 
-      <!-- PAINEL DE VALIDAÇÃO DO PINIA (Exibido se houver planilha processada) -->
-      <div v-if="store.hasData" class="mb-8 p-6 rounded-2xl border border-[#5a9682]/30 bg-[#0a0a08]/90 backdrop-blur-md shadow-2xl">
-        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6 pb-4 border-b border-white/10">
-          <div>
-            <span class="px-2.5 py-1 rounded-md bg-[#5a9682]/20 text-[#8fc0ae] border border-[#5a9682]/30 text-[11px] font-medium">Validação Ativa</span>
-            <h2 class="text-base font-semibold text-white mt-1">📁 Arquivo: {{ store.fileName }}</h2>
+      <!-- SEM PLANILHA: convite para importar -->
+      <section
+        v-if="!store.hasData"
+        class="flex flex-col items-center rounded-[28px] border border-[#2f5d45]/10 bg-white/85 px-6 py-10 text-center shadow-[0_12px_40px_rgba(47,93,69,0.08)] backdrop-blur-md"
+      >
+        <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2f5d45] text-white shadow-md shadow-[#2f5d45]/25">
+          <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-bold tracking-tight text-[#1f2f27]">Nenhuma planilha analisada ainda</h2>
+        <p class="mt-1 max-w-sm text-sm text-slate-400">Importe uma planilha e a validação dos registros aparece aqui.</p>
+      </section>
+
+      <!-- VALIDAÇÃO DA PLANILHA (aparece quando há dados) -->
+      <template v-if="store.hasData">
+        <!-- Arquivo atual -->
+        <section class="flex flex-col gap-3 rounded-3xl border border-[#2f5d45]/10 bg-white/85 p-5 shadow-[0_12px_40px_rgba(47,93,69,0.08)] backdrop-blur-md sm:flex-row sm:items-center sm:justify-between lg:px-7">
+          <div class="flex min-w-0 items-center gap-3">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2f5d45]/10 text-[#2f5d45]">
+              <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs text-slate-400">Arquivo analisado</p>
+              <p class="truncate text-sm font-semibold text-[#1f2f27]">{{ store.fileName }}</p>
+            </div>
           </div>
-          <button @click="store.resetStore()" class="px-3 py-1.5 bg-red-500/20 text-red-300 text-xs rounded-xl border border-red-500/30 hover:bg-red-500/30 transition-colors">
-            Limpar Dados da Análise
+          <button
+            type="button"
+            @click="store.resetStore()"
+            class="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-500 shadow-sm transition-colors hover:bg-red-50"
+          >
+            Limpar dados da análise
           </button>
-        </div>
+        </section>
 
-        <!-- Cards de Métricas (Calculadas via Pinia Getters) -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10">
-            <p class="text-[11px] text-neutral-400">Total de Registros</p>
-            <p class="text-xl font-bold text-white mt-1">{{ store.totalRecords }}</p>
-          </div>
-          <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10">
-            <p class="text-[11px] text-neutral-400">Registros Válidos</p>
-            <p class="text-xl font-bold text-emerald-400 mt-1">{{ store.validRecords.length }}</p>
-          </div>
-          <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10">
-            <p class="text-[11px] text-neutral-400">Registros com Erro</p>
-            <p class="text-xl font-bold text-red-400 mt-1">{{ store.invalidCount }}</p>
-          </div>
-          <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10">
-            <p class="text-[11px] text-neutral-400">Taxa de Sucesso</p>
-            <p class="text-xl font-bold text-[#8fc0ae] mt-1">{{ store.successRate }}%</p>
-          </div>
-        </div>
+        <!-- Métricas: um único cartão, divididas por linhas finas -->
+        <section class="overflow-hidden rounded-3xl border border-[#2f5d45]/10 bg-white/85 shadow-[0_12px_40px_rgba(47,93,69,0.08)] backdrop-blur-md">
+          <dl class="grid grid-cols-2 lg:grid-cols-4">
+            <div
+              v-for="(m, i) in metricas"
+              :key="m.rotulo"
+              class="p-6 lg:p-7"
+              :class="[
+                i % 2 === 1 ? 'border-l border-[#2f5d45]/10' : '',
+                i > 1 ? 'border-t border-[#2f5d45]/10 lg:border-t-0' : '',
+                i > 0 ? 'lg:border-l lg:border-[#2f5d45]/10' : ''
+              ]"
+            >
+              <dt class="text-sm font-medium text-slate-500">{{ m.rotulo }}</dt>
+              <dd class="mt-2 truncate text-3xl font-semibold tracking-tight lg:text-[2rem]" :class="m.cor">{{ m.valor }}</dd>
+              <p class="mt-1 text-xs text-slate-400">{{ m.nota }}</p>
+            </div>
+          </dl>
+        </section>
 
-        <!-- Tabela Detalhada de Erros Extraídos pelo Pinia -->
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-3">Ocorrências e Inconsistências Detectadas</h3>
-        <div v-if="store.errorRecords.length === 0" class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs text-center">
-          🎉 Nenhum erro encontrado! Todos os registros da planilha passaram nas validações.
-        </div>
-        <div v-else class="overflow-x-auto max-h-60 overflow-y-auto rounded-xl border border-white/10">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="sticky top-0 bg-[#0a0a08] border-b border-white/10 text-[11px] text-neutral-400 font-semibold uppercase">
-                <th class="py-3 px-4">Linha</th>
-                <th class="py-3 px-4">Campo</th>
-                <th class="py-3 px-4">Descrição do Problema</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-white/5 text-xs">
-              <tr v-for="(err, index) in store.errorRecords" :key="index" class="hover:bg-white/[0.02]">
-                <td class="py-3 px-4 font-mono text-[#8fc0ae]">Linha {{ err.row }}</td>
-                <td class="py-3 px-4 text-white font-medium">{{ err.field }}</td>
-                <td class="py-3 px-4 text-red-400">{{ err.message }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+        <!-- Painel escuro: ocorrências detectadas (destaque da tela, como no Dashboard) -->
+        <section class="cti-painel relative overflow-hidden rounded-[28px] p-7 text-white shadow-[0_24px_60px_rgba(31,61,46,0.28)]">
+          <p class="flex items-center gap-2 text-sm font-medium text-[#6ee7b7]">
+            <span class="h-2 w-2 rounded-full bg-[#6ee7b7]"></span>
+            Painel de validação
+          </p>
+          <h2 class="mt-2 text-2xl font-bold tracking-tight">Ocorrências e inconsistências detectadas</h2>
 
-      <!-- Barra de Filtros e Busca -->
-      <div class="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
-        <div class="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
-          <button 
-            v-for="filtro in ['Todos', 'Produção', 'Desempenho', 'Insumos', 'Gestão']" 
+          <div
+            v-if="store.errorRecords.length === 0"
+            class="mt-6 rounded-2xl border border-[#34d399]/30 bg-[#34d399]/10 p-5 text-center text-sm text-[#6ee7b7]"
+          >
+            Nenhum erro encontrado. Todos os registros da planilha passaram nas validações.
+          </div>
+
+          <div v-else class="mt-6 max-h-72 overflow-auto rounded-2xl border border-white/10">
+            <table class="w-full min-w-[480px] border-collapse text-left text-sm">
+              <thead>
+                <tr class="sticky top-0 bg-[#2d3f38] text-xs text-white/60">
+                  <th class="px-4 py-3 font-medium">Linha</th>
+                  <th class="px-4 py-3 font-medium">Campo</th>
+                  <th class="px-4 py-3 font-medium">Descrição do problema</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/10">
+                <tr v-for="(err, index) in store.errorRecords" :key="index" class="transition-colors hover:bg-white/5">
+                  <td class="px-4 py-3 font-mono text-[#6ee7b7]">Linha {{ err.row }}</td>
+                  <td class="px-4 py-3 font-medium">{{ err.field }}</td>
+                  <td class="px-4 py-3 text-red-300">{{ err.message }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
+      <!-- FILTROS E BUSCA -->
+      <section class="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+        <div class="flex w-full items-center gap-2 overflow-x-auto pb-1 md:w-auto md:pb-0">
+          <button
+            v-for="filtro in filtros"
             :key="filtro"
+            type="button"
             @click="filtroAtivo = filtro"
-            :class="[
-              'px-4 py-2 rounded-xl text-xs font-medium transition-all',
-              filtroAtivo === filtro 
-                ? 'bg-[#5a9682] text-[#0a0a08] shadow-md shadow-[#5a9682]/20' 
-                : 'bg-white/[0.03] border border-white/10 text-neutral-300 hover:bg-white/[0.06]'
-            ]"
+            class="shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition-colors"
+            :class="filtroAtivo === filtro
+              ? 'bg-[#2f5d45] text-white shadow-md shadow-[#2f5d45]/25'
+              : 'border border-[#2f5d45]/15 bg-white text-[#2f5d45] hover:bg-[#f1f6f2]'"
           >
             {{ filtro }}
           </button>
         </div>
 
-        <div class="w-full md:w-72">
-          <input 
-            type="text" 
-            placeholder="Pesquisar relatório..." 
-            class="w-full bg-[#0a0a08]/80 border border-white/10 rounded-xl px-4 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#5a9682] transition-colors"
+        <div class="relative w-full md:w-80">
+          <svg viewBox="0 0 24 24" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
+          </svg>
+          <input
+            v-model="busca"
+            type="text"
+            placeholder="Pesquisar relatório..."
+            class="w-full rounded-xl border border-[#2f5d45]/15 bg-white py-2.5 pl-10 pr-4 text-sm text-[#1f2f27] shadow-sm placeholder:text-slate-400 focus:border-[#4d8a63] focus:outline-none focus:ring-2 focus:ring-[#4d8a63]/20"
           />
         </div>
-      </div>
+      </section>
 
-      <!-- Tabela / Lista de Relatórios -->
-      <div class="rounded-2xl border border-white/10 bg-[#0a0a08]/85 backdrop-blur-md overflow-hidden shadow-2xl">
+      <!-- LISTA DE RELATÓRIOS -->
+      <section class="overflow-hidden rounded-[28px] border border-[#2f5d45]/10 bg-white/85 shadow-[0_12px_40px_rgba(47,93,69,0.08)] backdrop-blur-md">
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
+          <table class="w-full min-w-[720px] text-left text-sm">
             <thead>
-              <tr class="border-b border-white/10 text-[11px] text-neutral-400 font-semibold uppercase tracking-wider bg-white/[0.02]">
-                <th class="py-4 px-6">Nome do Relatório</th>
-                <th class="py-4 px-6">Categoria</th>
-                <th class="py-4 px-6">Data</th>
-                <th class="py-4 px-6">Tamanho</th>
-                <th class="py-4 px-6">Status</th>
-                <th class="py-4 px-6 text-right">Ações</th>
+              <tr class="border-b border-[#2f5d45]/10 text-xs text-slate-400">
+                <th class="px-6 py-4 font-normal">Nome do relatório</th>
+                <th class="px-6 py-4 font-normal">Categoria</th>
+                <th class="px-6 py-4 font-normal">Data</th>
+                <th class="px-6 py-4 font-normal">Tamanho</th>
+                <th class="px-6 py-4 font-normal">Status</th>
+                <th class="px-6 py-4 text-right font-normal">Ações</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-white/5 text-xs">
-              <tr v-for="item in relatorios" :key="item.id" class="hover:bg-white/[0.02] transition-colors">
-                <td class="py-4 px-6 font-medium text-white flex items-center gap-3">
-                  <div class="w-8 h-8 rounded-lg bg-[#5a9682]/15 border border-[#5a9682]/30 flex items-center justify-center text-[#8fc0ae] shrink-0 font-bold">
-                    📄
+            <tbody class="divide-y divide-[#2f5d45]/5">
+              <tr v-for="item in relatoriosFiltrados" :key="item.id" class="transition-colors hover:bg-[#f1f6f2]/70">
+                <td class="px-6 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2f5d45]/10 text-[#2f5d45]">
+                      <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" />
+                      </svg>
+                    </div>
+                    <span class="font-medium text-[#1f2f27]">{{ item.nome }}</span>
                   </div>
-                  <span>{{ item.nome }}</span>
                 </td>
-                <td class="py-4 px-6 text-neutral-300">
-                  <span class="px-2.5 py-1 rounded-md bg-white/[0.05] border border-white/10 text-[11px]">
-                    {{ item.tipo }}
-                  </span>
+                <td class="px-6 py-4">
+                  <span class="rounded-lg bg-[#dcebe2]/70 px-2.5 py-1 text-xs font-medium text-[#2f5d45]">{{ item.tipo }}</span>
                 </td>
-                <td class="py-4 px-6 text-neutral-400">{{ item.data }}</td>
-                <td class="py-4 px-6 text-neutral-400">{{ item.tamanho }}</td>
-                <td class="py-4 px-6">
-                  <span :class="[
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium',
-                    item.status === 'Concluído' 
-                      ? 'bg-[#3fb890]/15 text-[#6ee7b7] border border-[#3fb890]/30' 
-                      : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                  ]">
-                    <span :class="['w-1.5 h-1.5 rounded-full', item.status === 'Concluído' ? 'bg-[#3fb890]' : 'bg-amber-400 animate-pulse']"></span>
+                <td class="px-6 py-4 text-slate-500">{{ item.data }}</td>
+                <td class="px-6 py-4 text-slate-500">{{ item.tamanho }}</td>
+                <td class="px-6 py-4">
+                  <span
+                    class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold"
+                    :class="item.status === 'Concluído' ? 'bg-[#dcebe2] text-[#2f5d45]' : 'bg-amber-100 text-amber-700'"
+                  >
+                    <span class="h-1.5 w-1.5 rounded-full" :class="item.status === 'Concluído' ? 'bg-[#4d8a63]' : 'animate-pulse bg-amber-500'"></span>
                     {{ item.status }}
                   </span>
                 </td>
-                <td class="py-4 px-6 text-right">
+                <td class="px-6 py-4">
                   <div class="flex items-center justify-end gap-2">
-                    <button class="p-2 rounded-lg bg-white/[0.05] border border-white/10 text-neutral-300 hover:bg-white/[0.1] hover:text-white transition-colors" title="Baixar Relatório">
-                      📥
+                    <button type="button" title="Baixar relatório" aria-label="Baixar relatório" class="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2f5d45]/15 bg-white text-[#2f5d45] transition-colors hover:bg-[#f1f6f2]">
+                      <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+                      </svg>
                     </button>
-                    <button class="p-2 rounded-lg bg-white/[0.05] border border-white/10 text-neutral-300 hover:bg-[#5a9682] hover:text-[#0a0a08] transition-colors" title="Visualizar">
-                      👁️
+                    <button type="button" title="Visualizar" aria-label="Visualizar" class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2f5d45] text-white shadow-sm transition-colors hover:bg-[#274e3a]">
+                      <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
+                      </svg>
                     </button>
                   </div>
                 </td>
+              </tr>
+
+              <tr v-if="relatoriosFiltrados.length === 0">
+                <td colspan="6" class="px-6 py-10 text-center text-sm text-slate-400">Nenhum relatório encontrado para esse filtro.</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <!-- Rodapé da Tabela / Paginação simulada -->
-        <div class="py-4 px-6 border-t border-white/10 flex items-center justify-between text-xs text-neutral-400 bg-white/[0.01]">
-          <span>Mostrando 4 de 12 relatórios</span>
-          <div class="flex items-center gap-2">
-            <button class="px-3 py-1 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] transition-colors text-neutral-400 disabled:opacity-50" disabled>Anterior</button>
-            <button class="px-3 py-1 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] transition-colors text-white">Próxima</button>
-          </div>
+        <div class="border-t border-[#2f5d45]/10 px-6 py-4 text-xs text-slate-400">
+          Mostrando {{ relatoriosFiltrados.length }} de {{ relatorios.length }} relatórios
         </div>
-      </div>
-
+      </section>
     </div>
-  </main>
+  </AuthenticatedLayout>
 </template>
+
+<style scoped>
+.cti-painel {
+  background: #2d3f38;
+}
+.cti-painel::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #34d399, transparent);
+}
+</style>
