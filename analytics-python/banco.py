@@ -127,11 +127,13 @@ def criar_lote(
     total_linhas: int = 0,
     invalidas: int = 0,
     com_aviso: int = 0,
+    engine: Engine | None = None,
 ) -> int:
     """Cria o registro do lote em upload_lote com status PROCESSANDO e retorna o id."""
-    engine = criar_engine()
+    eng = engine or criar_engine()
+    own_engine = engine is None
     try:
-        with engine.begin() as conn:
+        with eng.begin() as conn:
             _garantir_tabelas_etl(conn)
             lote_id = conn.execute(
                 text(
@@ -157,18 +159,85 @@ def criar_lote(
             ).scalar_one()
         return int(lote_id)
     finally:
-        engine.dispose()
+        if own_engine:
+            eng.dispose()
+
+
+def reservar_lote(
+    engine: Engine | None = None,
+    lote_id: int | None = None,
+    so_pendente: bool = True,
+) -> bool:
+    """Reserva o lote para processamento, marcando como PROCESSANDO."""
+    if lote_id is None:
+        return False
+
+    eng = engine or criar_engine()
+    own_engine = engine is None
+    try:
+        with eng.begin() as conn:
+            _garantir_tabelas_etl(conn)
+            if so_pendente:
+                res = conn.execute(
+                    text(
+                        """
+                        UPDATE upload_lote
+                        SET status = 'PROCESSANDO', atualizado_em = :agora
+                        WHERE id = :lote_id
+                          AND UPPER(status) IN ('PENDENTE', 'AGUARDANDO', 'NOVO')
+                        RETURNING id;
+                        """
+                    ),
+                    {"lote_id": int(lote_id), "agora": datetime.now(timezone.utc)},
+                ).fetchone()
+            else:
+                res = conn.execute(
+                    text(
+                        """
+                        UPDATE upload_lote
+                        SET status = 'PROCESSANDO', atualizado_em = :agora
+                        WHERE id = :lote_id
+                        RETURNING id;
+                        """
+                    ),
+                    {"lote_id": int(lote_id), "agora": datetime.now(timezone.utc)},
+                ).fetchone()
+            return res is not None
+    finally:
+        if own_engine:
+            eng.dispose()
 
 
 def gravar_resultado(
-    lote_id: int,
-    df_limpo: pd.DataFrame,
-    analise: dict[str, Any],
+    lote_id_ou_engine: int | Engine,
+    df_limpo_ou_lote_id: pd.DataFrame | int,
+    analise_ou_df: dict[str, Any] | pd.DataFrame,
+    analise_ou_rejeitadas: dict[str, Any] | int | None = None,
+    rejeitadas_opcional: int | None = None,
 ) -> dict[str, Any]:
-    """Grava dimensões (sem repetir), clientes, contratos, estatística e marca PROCESSADO."""
-    engine = criar_engine()
+    """Grava dimensões (sem repetir), clientes, contratos, estatística e marca PROCESSADO.
+
+    Suporta:
+    - gravar_resultado(lote_id, df_limpo, analise, rejeitadas=None)
+    - gravar_resultado(engine, lote_id, df_limpo, analise, rejeitadas=None)
+    """
+    if isinstance(lote_id_ou_engine, Engine):
+        eng: Engine = lote_id_ou_engine
+        own_engine = False
+        lote_id = int(df_limpo_ou_lote_id)  # type: ignore[arg-type]
+        df_limpo: pd.DataFrame = analise_ou_df  # type: ignore[assignment]
+        analise: dict[str, Any] = analise_ou_rejeitadas if isinstance(analise_ou_rejeitadas, dict) else {}
+        rejeitadas: int | None = rejeitadas_opcional
+    else:
+        eng = criar_engine()
+        own_engine = True
+        lote_id = int(lote_id_ou_engine)
+        df_limpo = df_limpo_ou_lote_id  # type: ignore[assignment]
+        analise = analise_ou_df  # type: ignore[assignment]
+        rejeitadas = analise_ou_rejeitadas if isinstance(analise_ou_rejeitadas, int) else rejeitadas_opcional
+
     try:
-        with engine.begin() as conn:
+        with eng.begin() as conn:
             _garantir_tabelas_etl(conn)
 
             # Evita duplicar dados se o mesmo lote for reprocessado
@@ -258,23 +327,44 @@ def gravar_resultado(
                 },
             )
 
-            conn.execute(
-                text(
-                    """
-                    UPDATE upload_lote
-                    SET status = 'PROCESSADO',
-                        linhas_validas = :linhas_validas,
-                        mensagem = NULL,
-                        atualizado_em = :agora
-                    WHERE id = :lote_id;
-                    """
-                ),
-                {
-                    "lote_id": lote_id,
-                    "linhas_validas": int(len(df_limpo)),
-                    "agora": datetime.now(timezone.utc),
-                },
-            )
+            if rejeitadas is not None:
+                conn.execute(
+                    text(
+                        """
+                        UPDATE upload_lote
+                        SET status = 'PROCESSADO',
+                            linhas_validas = :linhas_validas,
+                            linhas_invalidas = :linhas_invalidas,
+                            mensagem = NULL,
+                            atualizado_em = :agora
+                        WHERE id = :lote_id;
+                        """
+                    ),
+                    {
+                        "lote_id": lote_id,
+                        "linhas_validas": int(len(df_limpo)),
+                        "linhas_invalidas": int(rejeitadas),
+                        "agora": datetime.now(timezone.utc),
+                    },
+                )
+            else:
+                conn.execute(
+                    text(
+                        """
+                        UPDATE upload_lote
+                        SET status = 'PROCESSADO',
+                            linhas_validas = :linhas_validas,
+                            mensagem = NULL,
+                            atualizado_em = :agora
+                        WHERE id = :lote_id;
+                        """
+                    ),
+                    {
+                        "lote_id": lote_id,
+                        "linhas_validas": int(len(df_limpo)),
+                        "agora": datetime.now(timezone.utc),
+                    },
+                )
 
         return {
             "lote_id": lote_id,
@@ -282,14 +372,33 @@ def gravar_resultado(
             "linhas_validas": int(len(df_limpo)),
         }
     finally:
-        engine.dispose()
+        if own_engine:
+            eng.dispose()
 
 
-def marcar_erro(lote_id: int, mensagem_erro: str) -> None:
-    """Atualiza o lote em upload_lote para ERRO com a mensagem resumida da falha."""
-    engine = criar_engine()
+def marcar_erro(
+    lote_id_ou_engine: int | Engine,
+    mensagem_ou_lote_id: str | int,
+    mensagem_opcional: str | None = None,
+) -> None:
+    """Atualiza o lote em upload_lote para ERRO com a mensagem resumida da falha.
+
+    Suporta tanto `marcar_erro(lote_id, mensagem_erro)`
+    quanto `marcar_erro(engine, lote_id, mensagem_erro)`.
+    """
+    if isinstance(lote_id_ou_engine, Engine):
+        eng: Engine = lote_id_ou_engine
+        own_engine = False
+        lote_id = int(mensagem_ou_lote_id)  # type: ignore[arg-type]
+        mensagem_erro = mensagem_opcional or "Erro desconhecido"
+    else:
+        eng = criar_engine()
+        own_engine = True
+        lote_id = int(lote_id_ou_engine)
+        mensagem_erro = str(mensagem_ou_lote_id)
+
     try:
-        with engine.begin() as conn:
+        with eng.begin() as conn:
             _garantir_tabelas_etl(conn)
             conn.execute(
                 text(
@@ -308,4 +417,5 @@ def marcar_erro(lote_id: int, mensagem_erro: str) -> None:
                 },
             )
     finally:
-        engine.dispose()
+        if own_engine:
+            eng.dispose()
