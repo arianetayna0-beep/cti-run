@@ -140,9 +140,9 @@ O build de produção é criado em `dist/`.
 1. Importe o repositório `cti-run`.
 2. Use `frontend-vue` como **Root Directory**.
 3. Use `npm run build` como comando de build e `dist` como saída.
-4. Crie `VITE_API_URL` com a URL pública do Railway.
+4. Crie `VITE_API_URL` com a URL pública do Web App Java no Azure.
 5. Publique. O `vercel.json` já redireciona rotas do Vue Router para `index.html`.
-6. Cadastre a URL final da Vercel em `CORS_ALLOWED_ORIGINS` no Railway.
+6. Cadastre a URL final da Vercel em `CORS_ORIGINS` no Web App Java.
 
 ## Manutenção da sessão
 

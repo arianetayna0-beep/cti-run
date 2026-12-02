@@ -5,34 +5,38 @@ Camada responsável por padronizar os dados, calcular estatísticas descritivas,
 ## Stack real
 
 - Python 3.10 ou superior.
+- FastAPI, Uvicorn e Pydantic para a API HTTP e os contratos de entrada.
+- python-dotenv para carregar `.env` somente no desenvolvimento local.
 - pandas e NumPy para tratamento e medidas.
 - SciPy para Shapiro-Wilk e qui-quadrado.
 - Matplotlib para gráficos.
 - OpenPyXL para `.xlsx` e xlrd para `.xls`.
 
-Os materiais de referência descrevem FastAPI, Uvicorn, Pydantic, SQLAlchemy, psycopg e python-dotenv. Esses pacotes não fazem parte desta implementação. O Python é um worker executado pelo Java e não acessa o banco diretamente.
+Esta camada é um serviço FastAPI separado. O Java envia o lote por HTTP e continua responsável pelo PostgreSQL; por isso SQLAlchemy e psycopg não são necessários nesta implementação.
 
 ## Interfaces disponíveis
 
 | Interface | Endereço/comando |
 |---|---|
-| Health check geral | `GET /api/health` no back-end Spring |
-| Execução Python | `python cti_insights.py <arquivo> --saida <pasta>` |
-| Swagger `/docs` | não se aplica; não há API FastAPI |
-| ReDoc `/redoc` | não se aplica; não há API FastAPI |
+| Health check | `GET /saude` |
+| Pipeline protegido | `POST /etl`, cabeçalho `X-ETL-Key` |
+| Swagger | `GET /docs` |
+| ReDoc | `GET /redoc` |
+| OpenAPI | `GET /openapi.json` |
+| Execução isolada | `python cti_insights.py <arquivo> --saida <pasta>` |
 
-Essa diferença é intencionalmente documentada para que outro desenvolvedor não procure endpoints que o código não oferece.
+`/saude`, `/docs` e `/redoc` são públicos. `/etl` exige a mesma chave configurada como `ETL_API_KEY` no Python e `ETL_KEY` no Java.
 
 ## Pipeline em lote
 
 ```mermaid
 flowchart TD
-    J[AnalisePythonService.java] -->|gera CSV temporário| A[cti_insights.py]
-    A --> L[limpeza.py]
+    J[AnalisePythonService.java] -->|POST /etl + X-ETL-Key| A[api.py / FastAPI]
+    A -->|Pydantic + DataFrame| L[limpeza.py]
     L --> N[analise.py]
     N --> I[insights.py]
     N --> G[graficos.py]
-    I --> R[relatório JSON no stdout]
+    I --> R[relatório JSON HTTP]
     G --> P[arquivos PNG]
     R --> J
     J -->|salva JSON| B[(PostgreSQL / analises_lote)]
@@ -42,13 +46,14 @@ Arquivos:
 
 | Arquivo | Responsabilidade |
 |---|---|
+| `api.py` | FastAPI, modelos Pydantic, autenticação interna e endpoint `/etl` |
 | `cti_insights.py` | argumentos, encadeamento do pipeline e JSON final |
 | `limpeza.py` | leitura, aliases, textos, números e datas |
 | `analise.py` | estatísticas, testes, agrupamentos e composição do resultado |
 | `insights.py` | frases interpretativas baseadas nos dados |
 | `graficos.py` | linha temporal, dispersão, histograma e boxplot |
 
-Não existem `api.py`, `main.py` ou `banco.py` nesta versão. As funções equivalentes de entrada e persistência estão, respectivamente, em `cti_insights.py` e no back-end Java.
+Não existe `banco.py`: a persistência permanece no Spring Boot. `api.py` atende o fluxo web e `cti_insights.py` mantém uma entrada de linha de comando para testes isolados.
 
 ## Limpeza e normalização
 
@@ -151,14 +156,21 @@ O relatório JSON é escrito no terminal e os PNGs são criados na pasta escolhi
 
 ## Execução integrada
 
-O Spring cria um CSV temporário e inicia:
+Inicie a API na pasta `analytics-python`:
 
-```text
-<PYTHON> <ANALYTICS_SCRIPT> <CSV_TEMPORARIO> --saida <ANALYTICS_OUTPUT>
+```powershell
+$env:ETL_API_KEY="cti-local-dev-key"
+python -m uvicorn api:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-O processo tem limite de 90 segundos. Se terminar com erro, exceder o tempo ou produzir JSON inválido, a API responde com erro padronizado. O CSV temporário é removido ao final.
+Verifique `http://localhost:8000/saude` e `http://localhost:8000/docs`. O Java usa por padrão `http://localhost:8000/etl` e a mesma chave local.
 
 ## Deploy
 
-No Railway, esta camada fica dentro da mesma imagem Docker do back-end. O `Dockerfile` instala `requirements.txt` em `/opt/cti-venv`, configura o executável e usa `/tmp/cti-relatorios` para os gráficos. Nenhuma credencial do banco é exposta ao processo Python.
+No Azure, publique `analytics-python/` em um Web App Linux com Python 3.12. Use o comando de inicialização:
+
+```text
+python -m uvicorn api:app --host 0.0.0.0 --port 8000
+```
+
+Cadastre `ETL_API_KEY` nas variáveis do Web App. A API não precisa das credenciais do PostgreSQL.

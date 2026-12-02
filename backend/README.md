@@ -4,7 +4,7 @@ API REST responsável por autenticação, autorização, validação definitiva 
 
 ## Stack real
 
-- Java 17, executável também em JDK 21.
+- Java 21.
 - Spring Boot 4.1.1.
 - Spring Web MVC.
 - Spring Security com sessão stateless.
@@ -14,11 +14,11 @@ API REST responsável por autenticação, autorização, validação definitiva 
 - Driver JDBC PostgreSQL.
 - Maven Wrapper.
 
-Os anexos da disciplina usam Java 21 e Spring Boot 3.5 como exemplo. Este README registra as versões realmente declaradas em `pom.xml`.
+Os anexos da disciplina usam Spring Boot 3.5 como exemplo. Este projeto usa Spring Boot 4.1.1 e registra aqui as versões realmente declaradas em `pom.xml`.
 
 URL local: `http://localhost:8080`
 
-URL de produção no Railway: preencher depois do primeiro deploy.
+URL de produção no Azure: preencher depois do primeiro deploy.
 
 Health check público: `/api/health`
 
@@ -32,7 +32,7 @@ Nesta implementação, o Java grava:
 - `clientes`: linhas validadas da planilha.
 - `analises_lote`: JSON das análises produzidas pelo Python.
 
-Isso difere do exemplo anexado em que o Java gravaria apenas usuários e o Python acessaria o banco. Aqui o Python não recebe credenciais do PostgreSQL; ele recebe um CSV temporário do Java e devolve JSON pela saída padrão.
+O Java chama o FastAPI em `POST /etl`, autenticando com `X-ETL-Key`. O Python não recebe credenciais do PostgreSQL; ele processa o lote em memória e devolve o relatório em JSON.
 
 ## Arquitetura
 
@@ -55,8 +55,8 @@ flowchart LR
     C --> S[Service]
     S --> J[Repository JPA]
     J --> DB[(PostgreSQL)]
-    S -->|ProcessBuilder| P[cti_insights.py]
-    P -->|JSON| S
+    S -->|POST /etl + X-ETL-Key| P[FastAPI]
+    P -->|relatório JSON| S
     C --> E[Resposta JSON]
 ```
 
@@ -122,6 +122,8 @@ spring.datasource.username=USUARIO
 spring.datasource.password=SENHA
 api.security.token.secret=CHAVE_LONGA_E_ALEATORIA
 app.cors.allowed-origins=http://localhost:5173
+cti.analytics.url=http://localhost:8000/etl
+cti.analytics.key=CHAVE_ETL_LOCAL
 ```
 
 Esse arquivo está no `.gitignore` e não deve ser commitado.
@@ -131,15 +133,14 @@ Esse arquivo está no `.gitignore` e não deve ser commitado.
 | Variável | Padrão local | Uso |
 |---|---|---|
 | `PORT` | `8080` | porta HTTP |
-| `DATABASE_URL` | PostgreSQL local | URL JDBC |
-| `DB_USERNAME` | `postgres` | usuário do banco |
+| `DATABASE_URL` ou `DB_URL` | PostgreSQL local | URL JDBC |
+| `DB_USERNAME` ou `DB_USER` | `postgres` | usuário do banco |
 | `DB_PASSWORD` | `postgres` | senha do banco |
-| `TOKEN_SECRET` | valor apenas de desenvolvimento | assinatura do JWT |
+| `TOKEN_SECRET` ou `JWT_SECRET` | valor apenas de desenvolvimento | assinatura do JWT |
 | `TOKEN_EXPIRATION_MS` | `604800000` | validade do token |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | origens separadas por vírgula |
-| `PYTHON` | `python` | comando do Python |
-| `ANALYTICS_SCRIPT` | `analytics-python/cti_insights.py` | entrada do pipeline |
-| `ANALYTICS_OUTPUT` | `analytics-python/relatorio-cti` | saída dos gráficos |
+| `CORS_ALLOWED_ORIGINS` ou `CORS_ORIGINS` | `http://localhost:5173` | origens separadas por vírgula |
+| `ETL_URL` | `http://localhost:8000/etl` | endpoint privado do FastAPI |
+| `ETL_KEY` | `cti-local-dev-key` | chave igual a `ETL_API_KEY` do Python |
 
 Em produção, `TOKEN_SECRET` e as credenciais do banco são obrigatórios e não podem usar os padrões locais.
 
@@ -158,16 +159,16 @@ Build e testes:
 .\mvnw.cmd clean package
 ```
 
-Para que `/api/analise` funcione localmente, instale antes `analytics-python/requirements.txt` e confirme que o comando definido em `PYTHON` encontra o interpretador correto.
+Para que `/api/analise` funcione localmente, inicie antes o FastAPI na porta 8000 e use a mesma chave em `ETL_KEY` e `ETL_API_KEY`.
 
-## Deploy no Railway
+## Deploy no Azure Web App
 
-O `Dockerfile` da raiz compila o JAR, instala o ambiente Python e copia os scripts para a mesma imagem. O Railway fornece `PORT`; as demais variáveis devem ser cadastradas no painel. O health check configurado em `railway.json` usa `/api/health`.
+Publique esta camada em um Web App Linux com Java 21 e Java SE. O workflow de implantação deve executar Maven dentro de `backend/` e publicar `backend/target/*.jar`.
 
 Após o deploy:
 
 ```powershell
-Invoke-RestMethod https://SEU-DOMINIO.up.railway.app/api/health
+Invoke-RestMethod https://SEU-JAVA.azurewebsites.net/api/health
 ```
 
-Depois de publicar o front, ajuste `CORS_ALLOWED_ORIGINS` para a URL da Vercel e refaça o deploy.
+Cadastre `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `ETL_URL`, `ETL_KEY` e `CORS_ORIGINS` no Azure. Depois de publicar o front, ajuste `CORS_ORIGINS` para a URL da Vercel e reinicie o app.

@@ -15,14 +15,14 @@ Repositório: [github.com/arianetayna0-beep/cti-run](https://github.com/arianeta
 
 ## Arquitetura real
 
-Os documentos de referência da disciplina mostram o Python como uma API FastAPI separada. Nesta versão, o Spring executa o Python como um processo interno. Por isso, Java e Python são publicados juntos no Railway. Essa descrição corresponde ao código deste repositório.
+O sistema possui três serviços separados. O navegador acessa somente o Spring Boot; o back-end valida e persiste os dados e chama a API FastAPI por HTTP para executar o pipeline analítico.
 
 ```mermaid
 flowchart LR
     U[Usuário] -->|HTTPS| F[Vue 3 na Vercel]
-    F -->|JSON + JWT| B[Spring Boot no Railway]
+    F -->|JSON + JWT| B[Spring Boot no Azure]
     B -->|JPA/JDBC| DB[(PostgreSQL no Azure)]
-    B -->|CSV temporário| P[Python no mesmo contêiner]
+    B -->|POST /etl + X-ETL-Key| P[FastAPI no Azure]
     P -->|JSON com estatísticas| B
     B -->|clientes e análises| DB
     B -->|JSON| F
@@ -34,8 +34,8 @@ Fluxo de uma planilha válida:
 2. O front envia as linhas para `POST /api/clientes/importar` com o JWT.
 3. O Spring repete as regras importantes e grava os clientes no PostgreSQL.
 4. O front solicita `POST /api/analise`.
-5. O Spring cria um CSV temporário e chama `analytics-python/cti_insights.py`.
-6. O Python devolve o relatório em JSON e o Spring armazena a análise.
+5. O Spring chama `POST /etl` na API FastAPI usando uma chave interna.
+6. O FastAPI aplica limpeza, estatística e insights; o Spring armazena o JSON retornado.
 7. O navegador abre diretamente `/relatorios`.
 
 ## Tecnologias
@@ -43,26 +43,30 @@ Fluxo de uma planilha válida:
 | Camada | Tecnologias usadas no código |
 |---|---|
 | Front-end | Vue 3, Composition API, Vite 5, Pinia, Vue Router, Axios, Tailwind CSS 4, Chart.js e SheetJS |
-| Back-end | Java 17, Spring Boot 4.1.1, Spring MVC, Security, Data JPA/Hibernate, Bean Validation, JJWT e PostgreSQL JDBC |
-| Ciência de dados | Python 3, pandas, NumPy, SciPy, Matplotlib, OpenPyXL e xlrd |
+| Back-end | Java 21, Spring Boot 4.1.1, Spring MVC, Security, Data JPA/Hibernate, Bean Validation, JJWT e PostgreSQL JDBC |
+| Ciência de dados | Python 3, FastAPI, Uvicorn, Pydantic, pandas, NumPy, SciPy, Matplotlib, OpenPyXL e xlrd |
 | Banco | PostgreSQL hospedado no Azure |
-| Produção proposta | Vercel para o front-end e Railway para Java + Python |
+| Produção proposta | Vercel para o front-end e dois Azure Web Apps para Java e Python |
 
 ## URLs
 
 | Recurso | Local | Produção |
 |---|---|---|
 | Front-end | `http://localhost:5173` | preencher após publicar na Vercel |
-| API | `http://localhost:8080` | preencher após publicar no Railway |
-| Health check | `http://localhost:8080/api/health` | `<URL_RAILWAY>/api/health` |
+| API Java | `http://localhost:8080` | preencher após publicar no Azure |
+| API Python | `http://localhost:8000` | preencher após publicar no Azure |
+| Health Java | `http://localhost:8080/api/health` | `<URL_JAVA>/api/health` |
+| Health Python | `http://localhost:8000/saude` | `<URL_PYTHON>/saude` |
+| Swagger Python | `http://localhost:8000/docs` | `<URL_PYTHON>/docs` |
+| ReDoc Python | `http://localhost:8000/redoc` | `<URL_PYTHON>/redoc` |
 | Banco | configurado por variáveis | PostgreSQL no Azure |
 
-O Python desta versão não publica `/docs` ou `/redoc`, pois não é um serviço FastAPI. Sua interface é o script de linha de comando documentado no README da camada.
+O FastAPI é chamado apenas pelo Java. O endpoint `/etl` exige `X-ETL-Key`; `/saude`, `/docs` e `/redoc` são públicos para verificação e documentação.
 
 ## Pré-requisitos locais
 
 - Node.js 20 ou superior e npm.
-- JDK 17 ou superior.
+- JDK 21 ou superior.
 - Python 3.10 ou superior.
 - PostgreSQL acessível localmente ou no Azure.
 
@@ -76,6 +80,8 @@ spring.datasource.username=USUARIO
 spring.datasource.password=SENHA
 api.security.token.secret=UMA_CHAVE_LONGA_E_ALEATORIA
 app.cors.allowed-origins=http://localhost:5173
+cti.analytics.url=http://localhost:8000/etl
+cti.analytics.key=UMA_CHAVE_ETL_LOCAL
 ```
 
 Para outra API no front, copie `frontend-vue/.env.example` para `frontend-vue/.env` e altere `VITE_API_URL`.
@@ -93,6 +99,15 @@ py -m venv .venv
 python -m pip install -r requirements.txt
 cd ..
 ```
+
+Inicie o FastAPI no primeiro terminal:
+
+```powershell
+cd analytics-python
+python -m uvicorn api:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Teste `http://localhost:8000/saude` e abra `http://localhost:8000/docs`.
 
 ### 2. Iniciar o back-end
 
@@ -121,38 +136,42 @@ Acesse `http://localhost:5173`, cadastre um usuário e use uma planilha de `plan
 
 | Variável | Serviço | Obrigatória em produção | Finalidade |
 |---|---|---:|---|
-| `DATABASE_URL` | Railway | sim | URL JDBC `jdbc:postgresql://...` |
-| `DB_USERNAME` | Railway | sim | usuário do PostgreSQL |
-| `DB_PASSWORD` | Railway | sim | senha do PostgreSQL |
-| `TOKEN_SECRET` | Railway | sim | chave longa para assinar JWT |
-| `CORS_ALLOWED_ORIGINS` | Railway | sim | URL exata da Vercel, sem `/` final |
-| `TOKEN_EXPIRATION_MS` | Railway | não | padrão: `604800000` |
-| `PORT` | Railway | automática | porta fornecida pelo provedor |
-| `PYTHON` | contêiner | definida no Dockerfile | executável Python |
-| `ANALYTICS_SCRIPT` | contêiner | definida no Dockerfile | script principal |
-| `ANALYTICS_OUTPUT` | contêiner | definida no Dockerfile | pasta temporária dos gráficos |
-| `VITE_API_URL` | Vercel | sim | URL do Railway, sem `/api` |
+| `DB_URL` ou `DATABASE_URL` | Java/Azure | sim | URL JDBC `jdbc:postgresql://...` |
+| `DB_USER` ou `DB_USERNAME` | Java/Azure | sim | usuário do PostgreSQL |
+| `DB_PASSWORD` | Java/Azure | sim | senha do PostgreSQL |
+| `JWT_SECRET` ou `TOKEN_SECRET` | Java/Azure | sim | chave longa para assinar JWT |
+| `CORS_ORIGINS` ou `CORS_ALLOWED_ORIGINS` | Java/Azure | sim | URL exata da Vercel, sem `/` final |
+| `ETL_URL` | Java/Azure | sim | URL completa `<URL_PYTHON>/etl` |
+| `ETL_KEY` | Java/Azure | sim | mesma chave definida em `ETL_API_KEY` |
+| `ETL_API_KEY` | Python/Azure | sim | protege o endpoint `/etl` |
+| `TOKEN_EXPIRATION_MS` | Java/Azure | não | padrão: `604800000` |
+| `VITE_API_URL` | Vercel | sim | raiz da URL Java, sem `/api` |
 
 ## Deploy
 
-### Railway: back-end e Python
+### Azure: Python
 
-1. No Railway, crie um projeto e escolha **Deploy from GitHub repo**.
-2. Selecione `arianetayna0-beep/cti-run` e mantenha a raiz como diretório do serviço.
-3. O Railway usará `Dockerfile` e `railway.json` automaticamente.
-4. Cadastre `DATABASE_URL`, `DB_USERNAME`, `DB_PASSWORD` e `TOKEN_SECRET`.
-5. No primeiro deploy, use temporariamente `CORS_ALLOWED_ORIGINS=http://localhost:5173`.
-6. Gere um domínio público e confirme `<dominio>/api/health`.
+1. Crie um Web App Linux Python 3.12 no plano gratuito F1.
+2. Configure o comando `python -m uvicorn api:app --host 0.0.0.0 --port 8000`.
+3. Na implantação, use `analytics-python/requirements.txt` e compacte o conteúdo de `analytics-python/`.
+4. Cadastre `ETL_API_KEY` com uma chave longa e confirme `/saude`, `/docs` e `/redoc`.
+
+### Azure: Java
+
+1. Crie um Web App Linux Java 21, Java SE, no mesmo plano F1.
+2. Gere e publique `backend/target/*.jar`.
+3. Cadastre banco, JWT, CORS, `ETL_URL=<URL_PYTHON>/etl` e `ETL_KEY` igual à chave do Python.
+4. Confirme `<URL_JAVA>/api/health`.
 
 ### Vercel: front-end
 
 1. Importe o mesmo repositório na Vercel.
 2. Defina **Root Directory** como `frontend-vue`.
 3. Confirme framework Vite, build `npm run build` e saída `dist`.
-4. Cadastre `VITE_API_URL` com o domínio do Railway, sem barra final e sem acrescentar `/api`.
+4. Cadastre `VITE_API_URL` com a raiz do domínio Java, sem barra final e sem acrescentar `/api`.
 5. Faça o deploy e copie a URL da Vercel.
-6. Volte ao Railway e altere `CORS_ALLOWED_ORIGINS` para a URL exata da Vercel.
-7. Gere um novo deploy do Railway e teste cadastro, login, upload e relatório.
+6. Volte ao Web App Java e altere `CORS_ORIGINS` para a URL exata da Vercel.
+7. Reinicie o Java e teste cadastro, login, upload e relatório.
 
 ## Testes de entrega
 
@@ -167,6 +186,10 @@ cd ..
 
 # Python isolado
 python analytics-python/cti_insights.py planilhas-teste/01_sucesso_completo.xlsx --saida analytics-python/relatorio-teste
+
+# API Python
+cd analytics-python
+python -m uvicorn api:app --host 127.0.0.1 --port 8000
 ```
 
 | Arquivo | Resultado esperado |

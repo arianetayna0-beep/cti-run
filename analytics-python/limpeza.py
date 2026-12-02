@@ -30,6 +30,12 @@ def ler_planilha(caminho: Path) -> pd.DataFrame:
         bruto = pd.read_excel(caminho)
     else:
         raise ValueError("Formato inválido. Use XLSX, XLS ou CSV.")
+
+    return limpar_dataframe(bruto)
+
+
+def limpar_dataframe(bruto: pd.DataFrame) -> pd.DataFrame:
+    """Aplica a mesma normalização a planilhas e lotes recebidos pela API."""
     por_chave = {chave(coluna): coluna for coluna in bruto.columns}
     renomear = {}
     for destino, nomes in ALIASES.items():
