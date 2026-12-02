@@ -1,110 +1,188 @@
-# CTI RUN — Insights de Clientes
+# CTI Insights — CTI RUN
 
-Aplicação web para importar planilhas de clientes, validar os registros, armazenar os dados corretos e produzir relatórios e indicadores para a CTI Provedor.
+Sistema web acadêmico para importar planilhas de clientes da CTI Provedor, validar os registros, persistir os dados corretos e apresentar indicadores que apoiam decisões comerciais.
 
-## Funcionalidades
+Repositório: [github.com/arianetayna0-beep/cti-run](https://github.com/arianetayna0-beep/cti-run)
 
-- Cadastro, login e rotas protegidas por JWT.
-- Sessão renovada durante o uso da aplicação.
-- Importação de planilhas Excel `.xlsx` e `.xls` com até 10 MB.
-- Validação de colunas obrigatórias, campos ausentes, níveis, faturamento e códigos duplicados.
-- Exibição da linha, campo e descrição de cada inconsistência.
-- Persistência dos clientes validados no PostgreSQL.
-- Análise estatística com Pandas e SciPy.
-- Relatório com média, mediana, desvio padrão, agrupamentos, testes e insights.
-- Dashboard com clientes, segmentos, níveis, serviços e faturamento.
-- Exportação do relatório em Excel.
+## Camadas do projeto
+
+| Pasta | Responsabilidade | Documentação |
+|---|---|---|
+| `frontend-vue/` | Interface, autenticação, leitura do Excel, mensagens de validação, dashboard e relatórios | [README do front-end](frontend-vue/README.md) |
+| `backend/` | API REST, segurança JWT, validação de servidor, persistência e orquestração da análise | [README do back-end](backend/README.md) |
+| `analytics-python/` | Limpeza, estatística, testes, insights e geração de gráficos | [README da ciência de dados](analytics-python/README.md) |
+| `planilhas-teste/` | Casos fictícios de sucesso e erro para testar a importação | arquivos `.xlsx`, `.xls` e arquivo inválido |
+
+## Arquitetura real
+
+Os documentos de referência da disciplina mostram o Python como uma API FastAPI separada. Nesta versão, o Spring executa o Python como um processo interno. Por isso, Java e Python são publicados juntos no Railway. Essa descrição corresponde ao código deste repositório.
+
+```mermaid
+flowchart LR
+    U[Usuário] -->|HTTPS| F[Vue 3 na Vercel]
+    F -->|JSON + JWT| B[Spring Boot no Railway]
+    B -->|JPA/JDBC| DB[(PostgreSQL no Azure)]
+    B -->|CSV temporário| P[Python no mesmo contêiner]
+    P -->|JSON com estatísticas| B
+    B -->|clientes e análises| DB
+    B -->|JSON| F
+```
+
+Fluxo de uma planilha válida:
+
+1. O Vue aceita somente Excel, confere assinatura, tamanho, colunas e valores.
+2. O front envia as linhas para `POST /api/clientes/importar` com o JWT.
+3. O Spring repete as regras importantes e grava os clientes no PostgreSQL.
+4. O front solicita `POST /api/analise`.
+5. O Spring cria um CSV temporário e chama `analytics-python/cti_insights.py`.
+6. O Python devolve o relatório em JSON e o Spring armazena a análise.
+7. O navegador abre diretamente `/relatorios`.
 
 ## Tecnologias
 
-| Camada | Tecnologias |
+| Camada | Tecnologias usadas no código |
 |---|---|
-| Front-end | Vue 3, Vite, Pinia, Axios, Tailwind CSS, Chart.js e SheetJS |
-| Back-end | Java 17, Spring Boot, Spring Security, Spring Data JPA e JWT |
-| Análise | Python, Pandas, SciPy, Matplotlib e OpenPyXL |
-| Banco de dados | PostgreSQL |
+| Front-end | Vue 3, Composition API, Vite 5, Pinia, Vue Router, Axios, Tailwind CSS 4, Chart.js e SheetJS |
+| Back-end | Java 17, Spring Boot 4.1.1, Spring MVC, Security, Data JPA/Hibernate, Bean Validation, JJWT e PostgreSQL JDBC |
+| Ciência de dados | Python 3, pandas, NumPy, SciPy, Matplotlib, OpenPyXL e xlrd |
+| Banco | PostgreSQL hospedado no Azure |
+| Produção proposta | Vercel para o front-end e Railway para Java + Python |
 
-## Fluxo dos dados
+## URLs
 
-```text
-Planilha Excel
-      ↓
-Vue valida o arquivo e os registros
-      ↓
-Spring Boot aplica as regras e grava no PostgreSQL
-      ↓
-Python calcula estatísticas e gera insights
-      ↓
-Relatórios, gráficos e dashboard
+| Recurso | Local | Produção |
+|---|---|---|
+| Front-end | `http://localhost:5173` | preencher após publicar na Vercel |
+| API | `http://localhost:8080` | preencher após publicar no Railway |
+| Health check | `http://localhost:8080/api/health` | `<URL_RAILWAY>/api/health` |
+| Banco | configurado por variáveis | PostgreSQL no Azure |
+
+O Python desta versão não publica `/docs` ou `/redoc`, pois não é um serviço FastAPI. Sua interface é o script de linha de comando documentado no README da camada.
+
+## Pré-requisitos locais
+
+- Node.js 20 ou superior e npm.
+- JDK 17 ou superior.
+- Python 3.10 ou superior.
+- PostgreSQL acessível localmente ou no Azure.
+
+## Configuração
+
+Crie `backend/application-local.properties` sem enviá-lo ao Git:
+
+```properties
+spring.datasource.url=jdbc:postgresql://SERVIDOR:5432/BANCO?sslmode=require
+spring.datasource.username=USUARIO
+spring.datasource.password=SENHA
+api.security.token.secret=UMA_CHAVE_LONGA_E_ALEATORIA
+app.cors.allowed-origins=http://localhost:5173
 ```
 
-Quando a planilha apresenta qualquer inconsistência, a importação é interrompida e nenhum registro daquele arquivo é gravado.
+Para outra API no front, copie `frontend-vue/.env.example` para `frontend-vue/.env` e altere `VITE_API_URL`.
 
-## Estrutura
+## Execução local
 
-```text
-Projeto-integrador/
-├── frontend-vue/       Interface Vue
-├── backend/            API Spring Boot
-├── analytics-python/   Limpeza, estatística, insights e gráficos
-└── planilhas-teste/    Arquivos fictícios para validar o fluxo de importação
+A ordem recomendada é banco, Python, back-end e front-end.
+
+### 1. Preparar o Python
+
+```powershell
+cd analytics-python
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+cd ..
 ```
 
-## Configuração do ambiente
+### 2. Iniciar o back-end
 
-O projeto utiliza variáveis de ambiente para dados sensíveis e configurações específicas de cada instalação.
+Em um novo terminal, na raiz:
 
-| Variável | Finalidade |
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+Teste `http://localhost:8080/api/health`. A resposta esperada contém `"status":"ok"`.
+
+### 3. Iniciar o front-end
+
+Em outro terminal:
+
+```powershell
+cd frontend-vue
+npm install
+npm run dev
+```
+
+Acesse `http://localhost:5173`, cadastre um usuário e use uma planilha de `planilhas-teste/`.
+
+## Variáveis de ambiente
+
+| Variável | Serviço | Obrigatória em produção | Finalidade |
+|---|---|---:|---|
+| `DATABASE_URL` | Railway | sim | URL JDBC `jdbc:postgresql://...` |
+| `DB_USERNAME` | Railway | sim | usuário do PostgreSQL |
+| `DB_PASSWORD` | Railway | sim | senha do PostgreSQL |
+| `TOKEN_SECRET` | Railway | sim | chave longa para assinar JWT |
+| `CORS_ALLOWED_ORIGINS` | Railway | sim | URL exata da Vercel, sem `/` final |
+| `TOKEN_EXPIRATION_MS` | Railway | não | padrão: `604800000` |
+| `PORT` | Railway | automática | porta fornecida pelo provedor |
+| `PYTHON` | contêiner | definida no Dockerfile | executável Python |
+| `ANALYTICS_SCRIPT` | contêiner | definida no Dockerfile | script principal |
+| `ANALYTICS_OUTPUT` | contêiner | definida no Dockerfile | pasta temporária dos gráficos |
+| `VITE_API_URL` | Vercel | sim | URL do Railway, sem `/api` |
+
+## Deploy
+
+### Railway: back-end e Python
+
+1. No Railway, crie um projeto e escolha **Deploy from GitHub repo**.
+2. Selecione `arianetayna0-beep/cti-run` e mantenha a raiz como diretório do serviço.
+3. O Railway usará `Dockerfile` e `railway.json` automaticamente.
+4. Cadastre `DATABASE_URL`, `DB_USERNAME`, `DB_PASSWORD` e `TOKEN_SECRET`.
+5. No primeiro deploy, use temporariamente `CORS_ALLOWED_ORIGINS=http://localhost:5173`.
+6. Gere um domínio público e confirme `<dominio>/api/health`.
+
+### Vercel: front-end
+
+1. Importe o mesmo repositório na Vercel.
+2. Defina **Root Directory** como `frontend-vue`.
+3. Confirme framework Vite, build `npm run build` e saída `dist`.
+4. Cadastre `VITE_API_URL` com o domínio do Railway, sem barra final e sem acrescentar `/api`.
+5. Faça o deploy e copie a URL da Vercel.
+6. Volte ao Railway e altere `CORS_ALLOWED_ORIGINS` para a URL exata da Vercel.
+7. Gere um novo deploy do Railway e teste cadastro, login, upload e relatório.
+
+## Testes de entrega
+
+```powershell
+# Front-end
+npm --prefix frontend-vue run build
+
+# Back-end
+cd backend
+.\mvnw.cmd test
+cd ..
+
+# Python isolado
+python analytics-python/cti_insights.py planilhas-teste/01_sucesso_completo.xlsx --saida analytics-python/relatorio-teste
+```
+
+| Arquivo | Resultado esperado |
 |---|---|
-| `DATABASE_URL` | Endereço JDBC do PostgreSQL |
-| `DB_USERNAME` | Usuário do banco |
-| `DB_PASSWORD` | Senha do banco |
-| `PYTHON` | Comando ou caminho do executável Python |
-| `ANALYTICS_SCRIPT` | Caminho do arquivo principal de análise |
-| `ANALYTICS_OUTPUT` | Pasta dos gráficos gerados |
-| `TOKEN_EXPIRATION_MS` | Validade do token JWT em milissegundos |
-| `TOKEN_SECRET` | Chave secreta longa e exclusiva usada para assinar os tokens |
-| `CORS_ALLOWED_ORIGINS` | Endereços permitidos do frontend, separados por vírgula |
-| `VITE_API_URL` | Endereço público da API usado pelo front-end |
+| `01_sucesso_completo.xlsx` | importa, analisa e abre o relatório |
+| `02_dados_faltando.xlsx` | mostra campos e linhas ausentes; não importa |
+| `03_dados_inconsistentes.xlsx` | mostra nível, faturamento ou duplicidade inválidos |
+| `04_colunas_incorretas.xlsx` | informa as colunas obrigatórias ausentes |
+| `05_planilha_vazia.xlsx` | informa que a planilha está vazia |
+| `06_formato_nao_permitido.csv` | rejeita o formato |
+| `07_arquivo_renomeado.xlsx` | rejeita porque a assinatura não é de Excel |
 
-Arquivos `.env` e `application-local.properties` são locais e estão excluídos do Git. Credenciais não devem ser incluídas em commits.
+## Segurança e manutenção
 
-## Formato da planilha
-
-Colunas obrigatórias reconhecidas:
-
-| Coluna | Regra |
-|---|---|
-| `codigoCTI` | Obrigatório e único |
-| `segmento` | Obrigatório |
-| `nivel_cliente` | Deve ser A, B ou C |
-| `faturamento_anual` | Número maior ou igual a zero |
-| `servicos_contratados` | Pelo menos um serviço |
-
-A coluna `nome` é opcional. Os serviços podem ser separados por vírgula ou ponto e vírgula.
-
-## Principais rotas da API
-
-| Método e rota | Responsabilidade |
-|---|---|
-| `POST /auth/register` | Cadastro de usuário |
-| `POST /auth/login` | Autenticação e emissão do token |
-| `GET /auth/me` | Dados do usuário autenticado |
-| `GET /api/clientes` | Lista de clientes |
-| `POST /api/clientes/importar` | Importação dos registros validados |
-| `POST /api/analise` | Execução da análise Python |
-| `GET /api/analise/ultima` | Última análise armazenada |
-
-## Dados de teste
-
-A pasta `planilhas-teste` contém somente dados fictícios. Ela inclui casos de sucesso, campos ausentes, inconsistências, colunas incorretas, planilha vazia e formato não permitido.
-
-## Segurança
-
-- Senhas armazenadas com BCrypt.
-- Rotas privadas protegidas por JWT.
-- Renovação do token em requisições autenticadas.
-- Credenciais fornecidas por variáveis de ambiente.
-- Validação no front-end e no back-end.
-
-Este projeto foi desenvolvido para fins acadêmicos. Use somente dados fictícios ou devidamente autorizados.
+- Senhas de usuários são armazenadas com BCrypt.
+- Rotas privadas exigem JWT e o token é enviado automaticamente pelo Axios.
+- O front melhora a experiência, mas o servidor repete as validações críticas: nunca confie apenas no cliente.
+- Credenciais ficam em variáveis de ambiente e arquivos locais ignorados pelo Git.
+- Use somente dados fictícios ou autorizados.

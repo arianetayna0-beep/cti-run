@@ -31,7 +31,10 @@ public class AnalisePythonService {
             Path scriptPath = localizarScript();
             temp = Files.createTempDirectory("cti-analytics-");
             Path csv = temp.resolve("clientes.csv");
-            Path outputPath = scriptPath.getParent().resolve(Path.of(output).getFileName()).toAbsolutePath().normalize();
+            Path configuredOutput = Path.of(output);
+            Path outputPath = configuredOutput.isAbsolute()
+                    ? configuredOutput.toAbsolutePath().normalize()
+                    : scriptPath.getParent().resolve(configuredOutput.getFileName()).toAbsolutePath().normalize();
             Files.createDirectories(outputPath);
             StringBuilder conteudo = new StringBuilder("codigoCTI,consultor,segmento,nivel,faixaFaturamento,servicosContratados\n");
             for (Cliente c : clientes) conteudo.append(csv(c.getCodigoCTI())).append(',').append(csv(c.getConsultor() == null ? "" : c.getConsultor().getNome())).append(',')

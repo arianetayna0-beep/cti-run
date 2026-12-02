@@ -2,7 +2,6 @@ package com.example.cti.service;
 
 import com.example.cti.model.Cliente;
 import com.example.cti.repository.ClienteRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -16,8 +15,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ClienteService {
 
-    @Autowired
-    private ClienteRepository clienteRepository;
+    private final ClienteRepository clienteRepository;
+
+    public ClienteService(ClienteRepository clienteRepository) {
+        this.clienteRepository = clienteRepository;
+    }
 
     public List<Cliente> listarTodos() {
         return clienteRepository.findAll();

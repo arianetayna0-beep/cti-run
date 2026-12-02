@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from scipy.stats import chi2_contingency, shapiro
 
@@ -12,6 +13,9 @@ from insights import gerar_insights
 
 def analisar(df: pd.DataFrame, saida: Path) -> dict:
     num = df["faturamento"].dropna()
+    media = float(num.mean()) if len(num) else None
+    desvio = float(num.std()) if len(num) > 1 else None
+    quartis = np.percentile(num.to_numpy(dtype=float), [25, 50, 75]).tolist() if len(num) else [None, None, None]
     grupos = {}
     for coluna in ("segmento", "nivel"):
         resumo = df.groupby(coluna, dropna=False)["faturamento"].agg(
@@ -32,7 +36,13 @@ def analisar(df: pd.DataFrame, saida: Path) -> dict:
 
     gerar_graficos(df, saida)
     insights = gerar_insights(df)
-    return {"registros": int(len(df)), "faturamento": {"quantidade": int(len(num)), "media": round(float(num.mean()), 2) if len(num) else None,
-            "mediana": round(float(num.median()), 2) if len(num) else None, "desvio_padrao": round(float(num.std()), 2) if len(num) > 1 else None},
+    return {"registros": int(len(df)), "faturamento": {"quantidade": int(len(num)), "media": round(media, 2) if media is not None else None,
+            "mediana": round(float(num.median()), 2) if len(num) else None, "desvio_padrao": round(desvio, 2) if desvio is not None else None,
+            "minimo": round(float(num.min()), 2) if len(num) else None, "maximo": round(float(num.max()), 2) if len(num) else None,
+            "amplitude": round(float(num.max() - num.min()), 2) if len(num) else None,
+            "coeficiente_variacao_percentual": round((desvio / media) * 100, 2) if desvio is not None and media not in (None, 0) else None,
+            "quartil_1": round(float(quartis[0]), 2) if quartis[0] is not None else None,
+            "quartil_2": round(float(quartis[1]), 2) if quartis[1] is not None else None,
+            "quartil_3": round(float(quartis[2]), 2) if quartis[2] is not None else None},
             "por_segmento": grupos["segmento"], "por_nivel": grupos["nivel"], "testes": [teste, associacao], "insights": insights,
             "graficos": ["contratacoes_linha.png", "faturamento_dispersao.png", "faturamento_histograma.png", "faturamento_boxplot.png"]}
