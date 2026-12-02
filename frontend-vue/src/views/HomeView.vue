@@ -1,45 +1,61 @@
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 
-// Inicializa o canvas de partículas no fundo da página
+let animationFrame = null
+let resizeHandler = null
+
 onMounted(() => {
   const canvas = document.getElementById('bg-canvas')
   if (!canvas) return
+
   const ctx = canvas.getContext('2d')
-  let w, h, points
+  let w = 0
+  let h = 0
+  let points = []
 
   function resize() {
-    w = canvas.width = canvas.offsetWidth
-    h = canvas.height = canvas.offsetHeight
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    w = canvas.offsetWidth
+    h = canvas.offsetHeight
+    canvas.width = w * dpr
+    canvas.height = h * dpr
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    initPoints()
   }
 
   function initPoints() {
-    const count = Math.floor((w * h) / 9000)
+    const count = Math.min(Math.floor((w * h) / 15000), 75)
     points = Array.from({ length: count }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 0.25,
-      vy: (Math.random() - 0.5) * 0.25,
-      r: Math.random() * 1.2 + 0.5
+      vx: (Math.random() - 0.5) * 0.22,
+      vy: (Math.random() - 0.5) * 0.22,
+      r: Math.random() * 1.4 + 0.6
     }))
   }
 
   function step() {
     ctx.clearRect(0, 0, w, h)
+
     for (const p of points) {
       p.x += p.vx
       p.y += p.vy
       if (p.x < 0 || p.x > w) p.vx *= -1
       if (p.y < 0 || p.y > h) p.vy *= -1
     }
+
     for (let i = 0; i < points.length; i++) {
       for (let j = i + 1; j < points.length; j++) {
-        const a = points[i], b = points[j]
-        const dx = a.x - b.x, dy = a.y - b.y
+        const a = points[i]
+        const b = points[j]
+        const dx = a.x - b.x
+        const dy = a.y - b.y
         const dist = Math.sqrt(dx * dx + dy * dy)
+
         if (dist < 130) {
-          ctx.strokeStyle = `rgba(90,150,130,${0.14 * (1 - dist / 130)})`
-          ctx.lineWidth = 1
+          const alpha = 0.18 * (1 - dist / 130)
+          ctx.strokeStyle = `rgba(49, 94, 67, ${alpha})`
+          ctx.lineWidth = 1.0
           ctx.beginPath()
           ctx.moveTo(a.x, a.y)
           ctx.lineTo(b.x, b.y)
@@ -47,214 +63,285 @@ onMounted(() => {
         }
       }
     }
+
     for (const p of points) {
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'
+      ctx.fillStyle = 'rgba(49, 94, 67, 0.40)'
       ctx.beginPath()
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
       ctx.fill()
     }
-    requestAnimationFrame(step)
+
+    animationFrame = requestAnimationFrame(step)
   }
 
-  window.addEventListener('resize', () => { resize(); initPoints(); })
+  resizeHandler = resize
+  window.addEventListener('resize', resizeHandler)
   resize()
-  initPoints()
   step()
+})
+
+onUnmounted(() => {
+  if (animationFrame !== null) {
+    cancelAnimationFrame(animationFrame)
+  }
+  if (resizeHandler) {
+    window.removeEventListener('resize', resizeHandler)
+  }
 })
 </script>
 
 <template>
-  <main class="relative min-h-screen overflow-hidden bg-[#0a0a08] text-white font-['Inter',sans-serif]">
-    
-    <!-- Canvas de partículas ao fundo -->
-    <canvas id="bg-canvas" class="absolute inset-0 h-full w-full pointer-events-none z-0"></canvas>
+  <main class="relative min-h-screen overflow-hidden bg-[#f7f9f6] text-[#26352a] font-['Inter',sans-serif] scroll-smooth">
 
-    <!-- Gradiente de overlay para contraste sutil -->
-    <div class="absolute inset-0 bg-gradient-to-b from-[#0a0a08]/40 via-transparent to-[#0a0a08] pointer-events-none z-0"></div>
+    <!-- Fundo animado (Canvas) -->
+    <canvas
+      id="bg-canvas"
+      class="absolute inset-0 h-full w-full pointer-events-none z-0"
+      aria-hidden="true"
+    ></canvas>
 
-    <div class="relative z-10 max-w-6xl mx-auto px-8">
+    <!-- Brilho verde suave -->
+    <div
+      class="absolute inset-0 pointer-events-none z-0"
+      style="background: radial-gradient(ellipse at 50% 8%, rgba(161,198,166,0.25), transparent 55%);"
+    ></div>
 
-      <!-- Cabeçalho / Navbar -->
-      <div class="flex items-center justify-between py-8">
-        <div class="flex items-center gap-2">
-          <!-- Seta apontando para a direita corrigida -->
-          <div class="w-7 h-7 rounded-lg bg-[#5a9682] flex items-center justify-center">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0a0a08" stroke-width="2.5">
+    <div class="relative z-10 max-w-6xl mx-auto px-5 sm:px-8">
+
+      <!-- Cabeçalho Institucional Limpo -->
+      <header class="flex items-center justify-between py-5 sm:py-6 border-b border-[#e4eae3] gap-4">
+
+        <router-link to="/" class="flex items-center gap-2.5 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-[#315e43] flex items-center justify-center shadow-sm">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h14M13 6l6 6-6 6"/>
             </svg>
           </div>
-          <span class="font-['Sora',sans-serif] text-[17px] font-semibold tracking-tight">
-            CTI<span class="text-[#8fc0ae]">.RUN</span>
+          <span class="font-['Sora',sans-serif] text-[17px] font-semibold tracking-tight text-[#26352a]">
+            CTI<span class="text-[#548568]">.RUN</span>
           </span>
-        </div>
+        </router-link>
 
-        <nav class="hidden md:flex items-center gap-8 text-[14px] text-neutral-300">
-          <a href="#" class="hover:text-white transition-colors">Início</a>
-          <a href="#" class="hover:text-white transition-colors">Transformação Digital</a>
-          <a href="#" class="hover:text-white transition-colors">Contato</a>
+        <!-- Menu Simplificado com Rolagem Suave -->
+        <nav class="hidden md:flex items-center gap-8 text-sm text-[#667268]">
+          <a href="#solucoes" class="hover:text-[#315e43] transition-colors">Transformação Digital</a>
+          <a href="#contato" class="hover:text-[#315e43] transition-colors">Contato</a>
         </nav>
 
-        <router-link 
-          to="/login"
-          class="bg-[#5a9682] hover:bg-[#4a7d6c] text-[#0a0a08] text-[14px] font-medium px-4 py-2 rounded-lg transition-colors"
-        >
-          Entrar no sistema
-        </router-link>
-      </div>
+        <!-- Botão Único de Entrar -->
+        <div class="flex items-center gap-3 shrink-0">
+          <router-link
+            to="/login"
+            class="bg-[#315e43] hover:bg-[#244b38] text-white text-sm font-medium px-5 py-2.5 rounded-xl transition-colors shadow-sm flex items-center gap-2"
+          >
+            <span>Entrar</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
+          </router-link>
+        </div>
+      </header>
 
-      <!-- Seção Hero Principal com Espaçamento e Enquadramento Otimizados -->
-      <div class="pt-16 pb-20 text-center">
-        
-        <!-- Selo superior com boa distância -->
-        <div class="inline-flex items-center gap-2 bg-white/[0.05] border border-white/10 text-[#8fc0ae] text-[13px] px-4 py-1.5 rounded-full mb-8 shadow-sm">
+      <!-- Apresentação Principal -->
+      <section class="pt-16 sm:pt-24 pb-16 text-center">
+
+        <div class="inline-flex items-center gap-2 bg-white/80 border border-[#dce8dd] text-[#477653] text-xs sm:text-sm px-4 py-2 rounded-full mb-8 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-[#6d9d79]"></span>
           Do Papel ao Dashboard Digital
         </div>
 
-        <!-- Título original com largura ajustada para respiro perfeito -->
-        <h1 class="font-['Sora',sans-serif] text-[36px] md:text-[46px] font-semibold tracking-tight leading-[1.2] mb-6 max-w-3xl mx-auto">
-          Abandone o papel e transforme planilhas em <span class="text-[#8fc0ae]">decisões estratégicas</span>
+        <h1 class="font-['Sora',sans-serif] text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight leading-[1.13] mb-6 max-w-4xl mx-auto">
+          Abandone o papel e transforme planilhas em
+          <span class="text-[#477c59]"> decisões estratégicas</span>
         </h1>
 
-        <!-- Subtítulo original com espaçamento adequado -->
-        <p class="text-neutral-400 text-[16px] md:text-[17px] max-w-2xl mx-auto mb-12 leading-relaxed">
-          O CTI RUN moderniza a gestão da sua empresa: elimine controles manuais em papel, centralize seus dados em planilhas digitais e gere relatórios automáticos em segundos.
+        <p class="text-[#707b72] text-base sm:text-lg max-w-2xl mx-auto mb-10 leading-relaxed">
+          O CTI RUN moderniza a gestão da sua empresa: elimine controles
+          manuais em papel, centralize seus dados em planilhas digitais
+          e gere relatórios automáticos em segundos.
         </p>
 
-        <!-- Preview da Gráfica / Dashboard -->
-        <div class="mt-8 rounded-2xl border border-white/10 bg-[#0a0a08]/80 backdrop-blur-md p-6 sm:p-8 max-w-2xl mx-auto shadow-2xl text-left">
-          
-          <!-- Cabeçalho do Card -->
-          <div class="flex items-center justify-between mb-6">
-            <div class="flex items-center gap-2 text-sm text-neutral-300">
-              <span class="w-2 h-2 rounded-full bg-[#3fb890] animate-pulse"></span>
-              Desempenho Industrial em Tempo Real
+        <!-- Gráfico em Vidro Fumê -->
+        <div class="mt-14 rounded-2xl sm:rounded-3xl border border-white/15 bg-[#0b1f16]/85 backdrop-blur-2xl p-5 sm:p-8 max-w-4xl mx-auto shadow-[0_24px_70px_-20px_rgba(10,35,22,0.4)] text-left relative overflow-hidden text-white">
+
+          <div class="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent"></div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
+            <div>
+              <div class="flex items-center gap-2 text-sm text-emerald-300 mb-2 font-medium">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                Painel de análise
+              </div>
+              <h2 class="font-['Sora',sans-serif] text-xl sm:text-2xl font-semibold text-white">
+                Desempenho Industrial
+              </h2>
             </div>
-            <span class="text-xs bg-[#3fb890]/15 text-[#6ee7b7] px-2.5 py-1 rounded-md font-medium">+28.4%</span>
+            <span class="self-start sm:self-auto text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-3 py-2 rounded-xl font-medium">
+              Visualização do gráfico
+            </span>
           </div>
 
-          <!-- Área do Gráfico (Linha Fina + Barras de Fundo) -->
-          <div class="h-56 sm:h-64 relative w-full pt-6 pb-2 px-2">
-            
-            <!-- Linhas de Grade de Fundo Sutis -->
+          <!-- Gráfico SVG Animado -->
+          <div class="relative w-full h-56 sm:h-72">
             <div class="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-15">
-              <div class="border-b border-dashed border-[#8fc0ae] w-full"></div>
-              <div class="border-b border-dashed border-[#8fc0ae] w-full"></div>
-              <div class="border-b border-dashed border-[#8fc0ae] w-full"></div>
-              <div class="border-b border-dashed border-[#8fc0ae] w-full"></div>
+              <div class="border-b border-dashed border-white w-full"></div>
+              <div class="border-b border-dashed border-white w-full"></div>
+              <div class="border-b border-dashed border-white w-full"></div>
+              <div class="border-b border-dashed border-white w-full"></div>
+              <div class="border-b border-dashed border-white w-full"></div>
             </div>
 
-            <!-- SVG do Gráfico de Linha Fina, Vértices Brilhantes e Seta -->
-            <svg class="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible" viewBox="0 0 600 200" preserveAspectRatio="none">
+            <svg
+              class="absolute inset-0 w-full h-full z-10 overflow-visible"
+              viewBox="0 0 600 200"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="Gráfico ilustrativo de tendência industrial"
+            >
               <defs>
-                <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#3fb890" stop-opacity="0.4" />
-                  <stop offset="50%" stop-color="#6ee7b7" />
-                  <stop offset="100%" stop-color="#ffffff" />
+                <linearGradient id="glassAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#34d399" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
                 </linearGradient>
+
+                <linearGradient id="glassLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#d5e9da"/>
+                  <stop offset="55%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#6ee7b7"/>
+                </linearGradient>
+
+                <filter id="softGlow" x="-20%" y="-30%" width="140%" height="160%">
+                  <feGaussianBlur stdDeviation="2.5"/>
+                </filter>
               </defs>
 
-              <!-- Linha Fina Principal com Tendência de Alta -->
-              <path 
-                d="M 30,150 L 110,120 L 190,135 L 270,85 L 350,110 L 430,60 L 510,35 L 570,15" 
-                fill="none" 
-                stroke="url(#lineGrad)" 
-                stroke-width="2" 
-                stroke-linecap="round" 
-                stroke-linejoin="round"
-              />
+              <path class="chart-area" d="M30,150 C70,130 80,105 120,112 S185,140 220,130 S350,92 420,90 S510,55 560,40 L560,190 L30,190 Z" fill="url(#glassAreaGrad)"/>
+              <path class="chart-line-glow" d="M30,150 C70,130 80,105 120,112 S185,140 220,130 S350,92 420,90 S510,55 560,40" fill="none" stroke="#6ee7b7" stroke-width="5" stroke-linecap="round" filter="url(#softGlow)"/>
+              <path class="chart-line" d="M30,150 C70,130 80,105 120,112 S185,140 220,130 S350,92 420,90 S510,55 560,40" fill="none" stroke="url(#glassLineGrad)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 
-              <!-- Pontos Brilhantes nos Vértices -->
-              <circle cx="110" cy="120" r="3.5" fill="#6ee7b7" filter="drop-shadow(0 0 6px #3fb890)" />
-              <circle cx="270" cy="85" r="3.5" fill="#6ee7b7" filter="drop-shadow(0 0 6px #3fb890)" />
-              <circle cx="430" cy="60" r="3.5" fill="#6ee7b7" filter="drop-shadow(0 0 6px #3fb890)" />
-              
-              <!-- Ponto e Seta Final -->
-              <circle cx="570" cy="15" r="5" fill="#ffffff" filter="drop-shadow(0 0 10px #6ee7b7)" />
-              <path d="M 550,25 L 570,15 L 560,35" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <g class="data-point point-one"><circle cx="120" cy="112" r="7" class="point-glow"/><circle cx="120" cy="112" r="3" class="point-core"/><circle cx="120" cy="112" r="1.1" class="point-highlight"/></g>
+              <g class="data-point point-two"><circle cx="220" cy="130" r="7" class="point-glow"/><circle cx="220" cy="130" r="3" class="point-core"/><circle cx="220" cy="130" r="1.1" class="point-highlight"/></g>
+              <g class="data-point point-three"><circle cx="420" cy="90" r="7" class="point-glow"/><circle cx="420" cy="90" r="3" class="point-core"/><circle cx="420" cy="90" r="1.1" class="point-highlight"/></g>
+              <g class="data-point point-four"><circle cx="560" cy="40" r="9" class="point-glow"/><circle cx="560" cy="40" r="3.5" class="point-core final-core"/><circle cx="560" cy="40" r="1.3" class="point-highlight"/></g>
             </svg>
-
-            <!-- Barras de Fundo Translúcidas -->
-            <div class="absolute inset-x-4 bottom-2 h-36 flex items-end justify-between gap-2 z-0">
-              <div class="w-full rounded-t-lg bg-gradient-to-t from-[#143828]/40 to-[#3fb890]/25 border-t border-[#4ade80]/30 h-[40%]"></div>
-              <div class="w-full rounded-t-lg bg-gradient-to-t from-[#143828]/50 to-[#3fb890]/35 border-t border-[#4ade80]/40 h-[60%]"></div>
-              <div class="w-full rounded-t-lg bg-gradient-to-t from-[#143828]/40 to-[#3fb890]/30 border-t border-[#4ade80]/30 h-[50%]"></div>
-              <div class="w-full rounded-t-lg bg-gradient-to-t from-[#143828]/60 to-[#3fb890]/45 border-t border-[#4ade80]/50 h-[75%]"></div>
-              <div class="w-full rounded-t-lg bg-gradient-to-t from-[#143828]/50 to-[#3fb890]/35 border-t border-[#4ade80]/40 h-[65%]"></div>
-              <div class="w-full rounded-t-lg bg-gradient-to-t from-[#143828]/70 to-[#3fb890]/55 border-t border-[#4ade80]/60 h-[85%]"></div>
-              <div class="w-full rounded-t-lg bg-gradient-to-t from-[#143828]/80 to-[#3fb890]/70 border-t border-[#6ee7b7] shadow-[0_0_15px_rgba(74,222,128,0.2)] h-[98%]"></div>
-            </div>
-
           </div>
 
-          <!-- Legendas dos Dias da Semana na Base -->
-          <div class="grid grid-cols-7 text-center pt-4 border-t border-white/5 text-xs text-neutral-400 font-medium mt-2">
-            <span>SEG</span>
-            <span>TER</span>
-            <span>QUA</span>
-            <span>QUI</span>
-            <span>SEX</span>
-            <span>SÁB</span>
-            <span>DOM</span>
+          <div class="grid grid-cols-7 text-center pt-4 border-t border-white/10 text-[10px] sm:text-xs text-emerald-200/70 font-medium mt-3">
+            <span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span><span>DOM</span>
           </div>
-
         </div>
-      </div>
+      </section>
 
-      <!-- Seção: Como Digitalizamos sua Empresa -->
-      <section class="py-20 border-t border-white/5">
-        <div class="text-center mb-16">
-          <h2 class="font-['Sora',sans-serif] text-3xl font-semibold mb-3">Como Digitalizamos sua Empresa</h2>
-          <p class="text-neutral-400 text-sm">Substitua cadernos e arquivos físicos por controle digital integrado</p>
+      <!-- Soluções (Transformação Digital) -->
+      <section id="solucoes" class="py-16 sm:py-20 border-t border-[#e4eae3] scroll-mt-6">
+        <div class="text-center mb-12 sm:mb-14">
+          <span class="text-xs font-semibold uppercase tracking-[0.16em] text-[#62856a]">Organização e eficiência</span>
+          <h2 class="font-['Sora',sans-serif] text-2xl sm:text-3xl font-semibold mt-3 mb-4 text-[#26352a]">Como Digitalizamos sua Empresa</h2>
+          <p class="text-[#788379] text-sm sm:text-base max-w-xl mx-auto leading-relaxed">Substitua cadernos e arquivos físicos por controle digital integrado.</p>
         </div>
 
-        <div class="grid gap-6 md:grid-cols-3">
-          <!-- Card 1 -->
-          <article class="rounded-2xl border border-white/10 bg-[#0a0a08]/70 backdrop-blur-md p-6 transition-all hover:border-[#5a9682]/40">
-            <div class="w-10 h-10 rounded-xl bg-[#5a9682]/10 border border-[#5a9682]/20 flex items-center justify-center mb-4 text-[#8fc0ae]">
-              📄
-            </div>
-            <h3 class="font-['Sora',sans-serif] text-lg font-semibold mb-2">Digitalização e Importação</h3>
-            <p class="text-sm text-neutral-400 leading-relaxed">
-              Diga adeus ao papel. Converta anotações e planilhas em dados digitais centralizados.
-            </p>
+        <div class="grid gap-5 md:grid-cols-3">
+          <article class="rounded-2xl border border-[#e4eae3] bg-white/90 p-6 sm:p-7 shadow-sm hover:shadow-lg hover:shadow-[#34543b]/5 hover:-translate-y-1 hover:border-[#c5d9c8] transition-all duration-300">
+            <div class="w-11 h-11 rounded-xl bg-[#edf4ed] border border-[#dfebdf] flex items-center justify-center mb-5 text-xl">📄</div>
+            <h3 class="font-['Sora',sans-serif] text-lg font-semibold mb-3 text-[#2b3b2e]">Digitalização e Importação</h3>
+            <p class="text-sm text-[#788379] leading-relaxed">Diga adeus ao papel. Converta anotações e planilhas em dados digitais centralizados.</p>
           </article>
 
-          <!-- Card 2 -->
-          <article class="rounded-2xl border border-white/10 bg-[#0a0a08]/70 backdrop-blur-md p-6 transition-all hover:border-[#5a9682]/40">
-            <div class="w-10 h-10 rounded-xl bg-[#5a9682]/10 border border-[#5a9682]/20 flex items-center justify-center mb-4 text-[#8fc0ae]">
-              ⚙️
-            </div>
-            <h3 class="font-['Sora',sans-serif] text-lg font-semibold mb-2">Tratamento sem Erros</h3>
-            <p class="text-sm text-neutral-400 leading-relaxed">
-              Elimine falhas manuais de digitação com padronização e validação automática das informações.
-            </p>
+          <article class="rounded-2xl border border-[#e4eae3] bg-white/90 p-6 sm:p-7 shadow-sm hover:shadow-lg hover:shadow-[#34543b]/5 hover:-translate-y-1 hover:border-[#c5d9c8] transition-all duration-300">
+            <div class="w-11 h-11 rounded-xl bg-[#edf4ed] border border-[#dfebdf] flex items-center justify-center mb-5 text-xl">⚙️</div>
+            <h3 class="font-['Sora',sans-serif] text-lg font-semibold mb-3 text-[#2b3b2e]">Tratamento sem Erros</h3>
+            <p class="text-sm text-[#788379] leading-relaxed">Elimine falhas manuais de digitação com padronização e validação automática das informações.</p>
           </article>
 
-          <!-- Card 3 -->
-          <article class="rounded-2xl border border-white/10 bg-[#0a0a08]/70 backdrop-blur-md p-6 transition-all hover:border-[#5a9682]/40">
-            <div class="w-10 h-10 rounded-xl bg-[#5a9682]/10 border border-[#5a9682]/20 flex items-center justify-center mb-4 text-[#8fc0ae]">
-              📊
-            </div>
-            <h3 class="font-['Sora',sans-serif] text-lg font-semibold mb-2">Painéis e Dashboards</h3>
-            <p class="text-sm text-neutral-400 leading-relaxed">
-              Acompanhe vendas, clientes e faturamento em gráficos visuais e atualizados em tempo real.
-            </p>
+          <article class="rounded-2xl border border-[#e4eae3] bg-white/90 p-6 sm:p-7 shadow-sm hover:shadow-lg hover:shadow-[#34543b]/5 hover:-translate-y-1 hover:border-[#c5d9c8] transition-all duration-300">
+            <div class="w-11 h-11 rounded-xl bg-[#edf4ed] border border-[#dfebdf] flex items-center justify-center mb-5 text-xl">📊</div>
+            <h3 class="font-['Sora',sans-serif] text-lg font-semibold mb-3 text-[#2b3b2e]">Painéis e Dashboards</h3>
+            <p class="text-sm text-[#788379] leading-relaxed">Acompanhe indicadores em gráficos e relatórios visuais para facilitar a interpretação dos resultados.</p>
           </article>
         </div>
       </section>
 
-      <!-- Rodapé Institucional -->
-      <footer class="py-8 border-t border-white/5 flex flex-col md:flex-row items-center justify-between text-xs text-neutral-500 gap-4">
+      <!-- Seção de Contato -->
+      <section id="contato" class="py-16 sm:py-20 border-t border-[#e4eae3] scroll-mt-6">
+        <div class="max-w-2xl mx-auto text-center bg-white/80 border border-[#dce8dd] rounded-3xl p-8 sm:p-10 shadow-sm">
+          <span class="text-xs font-semibold uppercase tracking-[0.16em] text-[#62856a]">Fale Conosco</span>
+          <h2 class="font-['Sora',sans-serif] text-2xl sm:text-3xl font-semibold mt-2 mb-4 text-[#26352a]">Entre em Contato</h2>
+          <p class="text-[#707b72] text-sm sm:text-base mb-6 leading-relaxed">
+            Tem dúvidas sobre o sistema ou deseja implementar o CTI RUN na sua operação? Entre em contacto com a nossa equipa de suporte acadêmico.
+          </p>
+          <a
+            href="mailto:suporte@ctirun.com.br"
+            class="inline-flex items-center justify-center gap-2.5 bg-[#315e43] hover:bg-[#244b38] text-white font-medium px-6 py-3.5 rounded-xl transition shadow-sm text-sm"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            suporte@ctirun.com.br
+          </a>
+        </div>
+      </section>
+
+      <!-- Rodapé -->
+      <footer class="py-8 border-t border-[#e4eae3] flex flex-col md:flex-row items-center justify-between text-xs text-[#89938a] gap-4">
         <div>
-          <span class="font-semibold text-neutral-300">CTI RUN</span>
+          <span class="font-semibold text-[#344a38]">CTI RUN</span>
           <span class="mx-2">•</span>
           <span>Projeto Integrador • SENAI SP</span>
         </div>
-        <div>
-          © 2026 CTI RUN - Todos os direitos reservados.
-        </div>
+        <div>© 2026 CTI RUN</div>
       </footer>
 
     </div>
   </main>
 </template>
+
+<style scoped>
+.chart-area { opacity: 0; animation: area-appear 1.4s ease-out 0.3s forwards; }
+.chart-line { stroke-dasharray: 700; stroke-dashoffset: 700; animation: line-appear 2s cubic-bezier(.22, 1, .36, 1) forwards; }
+.chart-line-glow { opacity: 0; animation: line-glow-appear 1.5s ease-out 1.2s forwards; }
+
+@keyframes line-appear { to { stroke-dashoffset: 0; } }
+@keyframes area-appear { to { opacity: 1; } }
+@keyframes line-glow-appear { to { opacity: 0.12; } }
+
+.data-point { opacity: 0; animation: point-appear 0.6s ease-out forwards; }
+.point-one { animation-delay: 0.65s; }
+.point-two { animation-delay: 0.95s; }
+.point-three { animation-delay: 1.3s; }
+.point-four { animation-delay: 1.65s; }
+
+@keyframes point-appear { to { opacity: 1; } }
+
+.point-glow { fill: #6ee7b7; opacity: 0.12; transform-box: fill-box; transform-origin: center; animation: point-glow 2.8s ease-in-out infinite; }
+.point-two .point-glow { animation-delay: 0.45s; }
+.point-three .point-glow { animation-delay: 0.9s; }
+.point-four .point-glow { animation-delay: 1.35s; }
+
+@keyframes point-glow {
+  0%, 100% { opacity: 0.10; transform: scale(0.8); }
+  50% { opacity: 0.42; transform: scale(1.35); }
+}
+
+.point-core { fill: #f7f9f6; stroke: #6ee7b7; stroke-width: 1.3; }
+.point-highlight { fill: #ffffff; opacity: 0.4; transform-box: fill-box; transform-origin: center; animation: point-highlight 2.8s ease-in-out infinite; }
+.point-two .point-highlight { animation-delay: 0.45s; }
+.point-three .point-highlight { animation-delay: 0.9s; }
+.point-four .point-highlight { animation-delay: 1.35s; }
+
+@keyframes point-highlight {
+  0%, 100% { opacity: 0.25; transform: translate(-0.6px, 0.5px) scale(0.8); }
+  50% { opacity: 1; transform: translate(0.7px, -0.7px) scale(1.15); }
+}
+
+.final-core { stroke-width: 1.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-area, .chart-line, .chart-line-glow, .data-point, .point-glow, .point-highlight { animation: none; }
+  .chart-area, .data-point { opacity: 1; }
+  .chart-line { stroke-dasharray: none; stroke-dashoffset: 0; }
+  .chart-line-glow { opacity: 0.12; }
+  .point-glow { opacity: 0.2; transform: none; }
+  .point-highlight { opacity: 0.7; transform: none; }
+}
+</style>

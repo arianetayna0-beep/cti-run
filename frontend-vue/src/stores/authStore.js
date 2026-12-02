@@ -1,44 +1,39 @@
 import { defineStore } from 'pinia'
+import api from '../services/api.js'
 
 export const useAuthStore = defineStore('auth', {
-  // STATE = dados que ficam guardados enquanto a aplicação está em uso.
   state: () => ({
-    logado: localStorage.getItem('cti_logado') === 'true',
+    token: localStorage.getItem('cti_token') || '',
     usuario: localStorage.getItem('cti_usuario') || ''
   }),
-
-  // GETTERS = valores calculados a partir do state.
   getters: {
+    logado: (state) => Boolean(state.token),
     nomeExibicao: (state) => state.usuario || 'Usuário'
   },
-
-  // ACTIONS = ações que alteram o state.
   actions: {
-    login(usuarioOuObj, senha) {
-      // Suporta tanto o envio de objeto quanto de parâmetros separados
-      const usuario = typeof usuarioOuObj === 'object' ? usuarioOuObj.email : usuarioOuObj
-      const password = typeof usuarioOuObj === 'object' ? usuarioOuObj.password : senha
-
-      // Aula de front-end: qualquer usuário e senha preenchidos são aceitos.
-      if (!usuario || !password) {
-        return false
-      }
-
-      this.logado = true
-      this.usuario = usuario
-
-      localStorage.setItem('cti_logado', 'true')
-      localStorage.setItem('cti_usuario', usuario)
-
-      return true
+    async login(credentials, senha) {
+      const email = typeof credentials === 'object' ? credentials.email : credentials
+      const password = typeof credentials === 'object' ? credentials.password : senha
+      const { data } = await api.post('/auth/login', { email, password })
+      if (!data?.token) throw new Error('A API não retornou o token de acesso.')
+      this.token = data.token
+      this.usuario = email
+      localStorage.setItem('cti_token', data.token)
+      localStorage.setItem('cti_usuario', email)
+      return data
     },
-
+    async register(payload, email, password) {
+      const credentials = typeof payload === 'object'
+        ? { name: payload.name || '', email: payload.email, password: payload.password }
+        : { email, password }
+      return api.post('/auth/register', credentials)
+    },
     logout() {
-      this.logado = false
+      this.token = ''
       this.usuario = ''
-
-      localStorage.removeItem('cti_logado')
+      localStorage.removeItem('cti_token')
       localStorage.removeItem('cti_usuario')
+      localStorage.removeItem('cti_logado')
     }
   }
 })

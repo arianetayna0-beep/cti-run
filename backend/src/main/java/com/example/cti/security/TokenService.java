@@ -13,8 +13,11 @@ import java.util.Date;
 @Service
 public class TokenService {
 
-    @Value("${api.security.token.secret:minha-chave-secreta-super-segura-aqui}")
+    @Value("${api.security.token.secret}")
     private String secret;
+
+    @Value("${api.security.token.expiration-ms:604800000}")
+    private long expirationMs;
 
     public String generateToken(User user) {
         try {
@@ -22,7 +25,7 @@ public class TokenService {
             return Jwts.builder()
                     .setSubject(user.getEmail())
                     .setIssuedAt(new Date())
-                    .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 2))
+                    .setExpiration(new Date(System.currentTimeMillis() + expirationMs))
                     .signWith(key, SignatureAlgorithm.HS256)
                     .compact();
         } catch (Exception e) {

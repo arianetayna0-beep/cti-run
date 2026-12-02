@@ -1,5 +1,6 @@
 package com.example.cti.security;
 
+import com.example.cti.model.User;
 import com.example.cti.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -35,6 +36,9 @@ public class SecurityFilter extends OncePerRequestFilter {
                 if (user != null) {
                     var authentication = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
                     SecurityContextHolder.getContext().setAuthentication(authentication);
+                    if (user instanceof User authenticatedUser) {
+                        response.setHeader("X-Refreshed-Token", tokenService.generateToken(authenticatedUser));
+                    }
                 }
             }
         }

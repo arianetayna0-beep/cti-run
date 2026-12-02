@@ -13,11 +13,16 @@ public class Cliente {
     @Column(nullable = false, unique = true)
     private String codigoCTI;
 
+    private String nome;
+
     private String segmento;
     
     private String nivel; // Classificação A, B ou C
     
     private Double faixaFaturamento;
+
+    @Column(length = 2000)
+    private String servicosContratados;
 
     // Relacionamento: N Clientes pertencem a 1 Consultor
     @ManyToOne
@@ -43,6 +48,9 @@ public class Cliente {
     public String getCodigoCTI() { return codigoCTI; }
     public void setCodigoCTI(String codigoCTI) { this.codigoCTI = codigoCTI; }
 
+    public String getNome() { return nome; }
+    public void setNome(String nome) { this.nome = nome; }
+
     public String getSegmento() { return segmento; }
     public void setSegmento(String segmento) { this.segmento = segmento; }
 
@@ -51,6 +59,9 @@ public class Cliente {
 
     public Double getFaixaFaturamento() { return faixaFaturamento; }
     public void setFaixaFaturamento(Double faixaFaturamento) { this.faixaFaturamento = faixaFaturamento; }
+
+    public String getServicosContratados() { return servicosContratados; }
+    public void setServicosContratados(String servicosContratados) { this.servicosContratados = servicosContratados; }
 
     public Consultor getConsultor() { return consultor; }
     public void setConsultor(Consultor consultor) { this.consultor = consultor; }
