@@ -87,9 +87,6 @@ function exportarRelatorio() {
   if (analise.value?.por_nivel?.length) {
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(analise.value.por_nivel), 'Por nível')
   }
-  if (analise.value?.testes?.length) {
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(analise.value.testes), 'Testes estatísticos')
-  }
   if (analise.value?.insights?.length) {
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(analise.value.insights.map((texto) => ({ Insight: texto }))), 'Insights')
   }
