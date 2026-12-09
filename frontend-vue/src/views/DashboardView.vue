@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useUploadStore } from '../stores/uploadStore'
 import api from '../services/api.js'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout.vue'
+import { normalizeSegmentLabel } from '../utils/textNormalization.js'
 import { Chart as ChartJS, Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale, ArcElement, PointElement, LineElement, Filler } from 'chart.js'
 import { Line, Doughnut } from 'vue-chartjs'
 
@@ -33,22 +34,7 @@ const brlCompacto = (v) =>
 const nomeCliente = (item, i) => item.nome || item.cliente || `Cliente ${i + 1}`
 const faturamentoDe = (item) => parseFloat(item.faturamento_anual) || 0
 
-// Normalização para unificar categorias repetidas
-const normalizeSegment = (str) => {
-  if (!str) return 'OUTROS'
-  const upper = String(str).trim().toUpperCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-
-  if (upper.includes('IND')) return 'Indústria'
-  if (upper.includes('COMER')) return 'Comércio'
-  if (upper.includes('SERV')) return 'Serviços'
-  if (upper.includes('TEC')) return 'Tecnologia'
-  if (upper.includes('SAU')) return 'Saúde'
-  if (upper.includes('EDU')) return 'Educação'
-  return upper.charAt(0) + upper.slice(1).toLowerCase()
-}
-
-const segmentoDe = (item) => normalizeSegment(item.segmento || item.ramo || item.categoria || 'Outros')
+const segmentoDe = (item) => normalizeSegmentLabel(item.segmento || item.ramo || item.categoria || 'Outros')
 
 /* ------------------------------ Métricas reativas ------------------------------ */
 const dados = computed(() => uploadStore.dadosPlanilha || [])

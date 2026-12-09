@@ -17,6 +17,27 @@ ALIASES = {
     "data_contratacao": ["datacontratacao", "datainicio", "data"],
 }
 
+SEGMENTOS_CANONICOS = {
+    "ind": "Indústria",
+    "industrial": "Indústria",
+    "industria": "Indústria",
+    "indstria": "Indústria",
+    "com": "Comércio",
+    "comercial": "Comércio",
+    "comercio": "Comércio",
+    "comrcio": "Comércio",
+    "serv": "Serviços",
+    "servico": "Serviços",
+    "servicos": "Serviços",
+    "servio": "Serviços",
+    "servios": "Serviços",
+    "saude": "Saúde",
+    "sade": "Saúde",
+    "educacao": "Educação",
+    "educao": "Educação",
+    "tecnologia": "Tecnologia",
+}
+
 
 def chave(valor: object) -> str:
     texto = unicodedata.normalize("NFKD", str(valor)).encode("ascii", "ignore").decode().lower()
@@ -57,8 +78,10 @@ def limpar_dataframe(bruto: pd.DataFrame) -> pd.DataFrame:
             texto = texto.replace(",", ".")
         return texto
     df["faturamento"] = pd.to_numeric(df["faturamento"].map(numero), errors="coerce")
-    df["segmento"] = df["segmento"].str.casefold().replace({"ind.": "indústria", "industria": "indústria", "com.": "comércio", "comercio": "comércio", "serv.": "serviços"})
-    df["segmento"] = df["segmento"].replace("", "Não informado").str.capitalize()
+    df["segmento"] = df["segmento"].map(
+        lambda valor: SEGMENTOS_CANONICOS.get(chave(valor), valor.strip().capitalize())
+        if valor.strip() else "Não informado"
+    )
     df["nivel"] = df["nivel"].str.upper().replace("", "Não informado")
     df["consultor"] = df["consultor"].str.title().replace("", "Não informado")
     df["servicos"] = df["servicos"].str.replace(r"\s*[;,]\s*", ";", regex=True).str.strip(";")

@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUploadStore } from '../stores/uploadStore.js'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout.vue'
+import { normalizeSegmentLabel } from '../utils/textNormalization.js'
 
 const router = useRouter()
 const store = useUploadStore()
@@ -11,7 +12,8 @@ onMounted(() => { if (!store.dadosPlanilha.length) store.carregarClientes().catc
 
 const dados = computed(() => store.dadosPlanilha)
 const countBy = (key) => dados.value.reduce((result, row) => {
-  const value = String(row[key] || 'Não informado').trim() || 'Não informado'
+  const rawValue = String(row[key] || 'Não informado').trim() || 'Não informado'
+  const value = key === 'segmento' ? normalizeSegmentLabel(rawValue) : rawValue
   result[value] = (result[value] || 0) + 1
   return result
 }, {})

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as XLSX from 'xlsx'
 import api from '../services/api.js'
+import { normalizeSegmentLabel } from '../utils/textNormalization.js'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const EXCEL_EXTENSIONS = new Set(['xlsx', 'xls'])
@@ -101,11 +102,7 @@ function validateAndNormalize(rows, headers) {
       }
     }
 
-    const canonicalSegment = {
-      ind: 'Indústria', industria: 'Indústria', industrial: 'Indústria',
-      com: 'Comércio', comercio: 'Comércio', comercial: 'Comércio',
-      serv: 'Serviços', servico: 'Serviços', servicos: 'Serviços'
-    }[keyOf(segment)] || segment
+    const canonicalSegment = normalizeSegmentLabel(segment)
     const name = asText(get('nome'))
 
     return {
@@ -129,6 +126,7 @@ function validateAndNormalize(rows, headers) {
 function fromApi(row) {
   return {
     ...row,
+    segmento: normalizeSegmentLabel(row.segmento),
     nome: row.nome || row.codigoCTI || `Cliente ${row.id}`,
     cliente: row.nome || row.codigoCTI || `Cliente ${row.id}`,
     nivel_cliente: row.nivel || '',
@@ -140,7 +138,7 @@ function fromApi(row) {
 export const useUploadStore = defineStore('upload', () => {
   let saved = []
   try { saved = JSON.parse(localStorage.getItem('dados_planilha_cti') || '[]') } catch { saved = [] }
-  const dadosPlanilha = ref(Array.isArray(saved) ? saved : [])
+  const dadosPlanilha = ref(Array.isArray(saved) ? saved.map(fromApi) : [])
   const arquivo = ref(null)
   const nomeArquivo = ref(localStorage.getItem('arquivo_cti') || '')
   const carregando = ref(false)
