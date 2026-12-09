@@ -262,7 +262,7 @@ onMounted(async () => {
           </dl>
         </section>
 
-        <section class="grid gap-6 lg:grid-cols-2">
+        <section>
           <article class="rounded-[28px] border border-[#2f5d45]/10 bg-white/85 p-7 shadow-[0_12px_40px_rgba(47,93,69,0.08)]">
             <h2 class="text-xl font-bold text-[#1f2f27]">Insights encontrados</h2>
             <ul v-if="analise.insights?.length" class="mt-5 space-y-3">
@@ -274,18 +274,6 @@ onMounted(async () => {
             <p v-else class="mt-4 text-sm text-slate-400">Nenhum insight foi gerado para esta planilha.</p>
           </article>
 
-          <article class="rounded-[28px] border border-[#2f5d45]/10 bg-white/85 p-7 shadow-[0_12px_40px_rgba(47,93,69,0.08)]">
-            <h2 class="text-xl font-bold text-[#1f2f27]">Testes estatísticos</h2>
-            <div class="mt-5 space-y-4">
-              <div v-for="teste in analise.testes || []" :key="teste.nome" class="rounded-2xl bg-[#f1f6f2] p-4">
-                <p class="font-semibold text-[#2f5d45]">{{ teste.nome }}</p>
-                <p class="mt-1 text-sm text-slate-600">{{ teste.interpretacao }}</p>
-                <p v-if="teste.p_valor !== undefined" class="mt-2 text-xs text-slate-400">
-                  p-valor: {{ teste.p_valor }}<span v-if="teste.estatistica !== undefined"> · estatística: {{ teste.estatistica }}</span>
-                </p>
-              </div>
-            </div>
-          </article>
         </section>
 
         <section class="grid gap-6 lg:grid-cols-2">
