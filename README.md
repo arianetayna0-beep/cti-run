@@ -1,128 +1,215 @@
 # CTI Insights — CTI RUN
 
-Sistema web acadêmico para importar planilhas de clientes da CTI Provedor, validar os registros, persistir os dados corretos e apresentar indicadores que apoiam decisões comerciais.
+Aplicação web acadêmica para importar planilhas de clientes da CTI Provedor, validar os registros, persistir os dados corretos e transformar a base em indicadores, gráficos e insights comerciais.
+
+[![Front-end](https://img.shields.io/badge/front--end-Vercel-000000?style=flat-square)](https://frontend-vue-opal.vercel.app)
+[![Java](https://img.shields.io/badge/API%20Java-Azure-0078D4?style=flat-square)](https://ctirun-backend-java.azurewebsites.net/api/health)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Azure-009688?style=flat-square)](https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net/docs)
 
 Repositório: [github.com/arianetayna0-beep/cti-run](https://github.com/arianetayna0-beep/cti-run)
 
-## Camadas do projeto
+## Produção
+
+| Serviço | URL | Verificação |
+|---|---|---|
+| Aplicação Vue | [frontend-vue-opal.vercel.app](https://frontend-vue-opal.vercel.app) | abrir no navegador |
+| API Java | [ctirun-backend-java.azurewebsites.net](https://ctirun-backend-java.azurewebsites.net) | [`GET /api/health`](https://ctirun-backend-java.azurewebsites.net/api/health) |
+| API FastAPI | [ctirun-analytics-python…azurewebsites.net](https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net) | [`GET /saude`](https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net/saude) |
+| Swagger Python | — | [`GET /docs`](https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net/docs) |
+| ReDoc Python | — | [`GET /redoc`](https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net/redoc) |
+| Banco | PostgreSQL Flexible Server no Azure | acesso restrito por credenciais e firewall |
+
+## Camadas e pastas
 
 | Pasta | Responsabilidade | Documentação |
 |---|---|---|
-| `frontend-vue/` | Interface, autenticação, leitura do Excel, mensagens de validação, dashboard e relatórios | [README do front-end](frontend-vue/README.md) |
-| `backend/` | API REST, segurança JWT, validação de servidor, persistência e orquestração da análise | [README do back-end](backend/README.md) |
-| `analytics-python/` | Limpeza, estatística, testes, insights e geração de gráficos | [README da ciência de dados](analytics-python/README.md) |
-| `planilhas-teste/` | Casos fictícios de sucesso e erro para testar a importação | arquivos `.xlsx`, `.xls` e arquivo inválido |
+| `frontend-vue/` | Interface, autenticação, Excel, validação imediata, dashboards e relatórios | [Front-end](frontend-vue/README.md) |
+| `backend/` | API REST, JWT, validação definitiva, PostgreSQL e integração com o FastAPI | [Back-end](backend/README.md) |
+| `analytics-python/` | API FastAPI, limpeza, estatística, insights e gráficos temporários | [Ciência de dados](analytics-python/README.md) |
+| `planilhas-teste/` | Sete casos fictícios de sucesso e falha para validar a importação | [Casos de teste](#planilhas-de-teste) |
 
-## Arquitetura real
+> A atividade usa `frontend/` como nome genérico. Neste repositório a pasta real é `frontend-vue/`.
 
-O sistema possui três serviços separados. O navegador acessa somente o Spring Boot; o back-end valida e persiste os dados e chama a API FastAPI por HTTP para executar o pipeline analítico.
+## Arquitetura final
 
 ```mermaid
 flowchart LR
-    U[Usuário] -->|HTTPS| F[Vue 3 na Vercel]
-    F -->|JSON + JWT| B[Spring Boot no Azure]
-    B -->|JPA/JDBC| DB[(PostgreSQL no Azure)]
-    B -->|POST /etl + X-ETL-Key| P[FastAPI no Azure]
-    P -->|JSON com estatísticas| B
-    B -->|clientes e análises| DB
-    B -->|JSON| F
+    U[Usuário] -->|HTTPS| F[Vue 3<br/>Vercel]
+    F -->|JSON + JWT| J[Java 21 / Spring Boot<br/>Azure App Service]
+    J -->|JPA / JDBC| DB[(PostgreSQL<br/>Azure)]
+    J -->|POST /etl<br/>X-ETL-Key| P[FastAPI / Python 3.12<br/>Azure App Service]
+    P -->|JSON: medidas, grupos e insights| J
+    J -->|clientes e análise| DB
+    J -->|JSON| F
 ```
 
-Fluxo de uma planilha válida:
+O navegador não acessa o banco nem o FastAPI diretamente. A API Java é a fronteira pública de negócio: autentica o usuário, repete as validações importantes, persiste os clientes e encaminha o lote ao Python. O FastAPI processa os dados em memória e devolve o resultado; o Java grava esse JSON em `analises_lote`.
 
-1. O Vue aceita somente Excel, confere assinatura, tamanho, colunas e valores.
-2. O front envia as linhas para `POST /api/clientes/importar` com o JWT.
-3. O Spring repete as regras importantes e grava os clientes no PostgreSQL.
-4. O front solicita `POST /api/analise`.
-5. O Spring chama `POST /etl` na API FastAPI usando uma chave interna.
-6. O FastAPI aplica limpeza, estatística e insights; o Spring armazena o JSON retornado.
-7. O navegador abre diretamente `/relatorios`.
+### Fluxo de uma planilha
 
-## Tecnologias
+```mermaid
+sequenceDiagram
+    actor Usuario
+    participant Vue as Vue / Vercel
+    participant Java as Spring Boot / Azure
+    participant Python as FastAPI / Azure
+    participant DB as PostgreSQL / Azure
 
-| Camada | Tecnologias usadas no código |
+    Usuario->>Vue: seleciona .xlsx ou .xls
+    Vue->>Vue: valida formato, assinatura, colunas e linhas
+    alt há inconsistências
+        Vue-->>Usuario: mostra linha, campo e motivo
+    else planilha válida
+        Vue->>Java: POST /api/clientes/importar + JWT
+        Java->>Java: valida novamente
+        Java->>DB: grava clientes
+        Vue->>Java: POST /api/analise + JWT
+        Java->>Python: POST /etl + X-ETL-Key
+        Python->>Python: limpa, agrupa, calcula e gera insights
+        Python-->>Java: relatório JSON
+        Java->>DB: grava analises_lote
+        Java-->>Vue: relatório JSON
+        Vue-->>Usuario: abre /relatorios
+    end
+```
+
+## Tecnologias realmente usadas
+
+| Camada | Tecnologias |
 |---|---|
-| Front-end | Vue 3, Composition API, Vite 5, Pinia, Vue Router, Axios, Tailwind CSS 4, Chart.js e SheetJS |
-| Back-end | Java 21, Spring Boot 4.1.1, Spring MVC, Security, Data JPA/Hibernate, Bean Validation, JJWT e PostgreSQL JDBC |
-| Ciência de dados | Python 3, FastAPI, Uvicorn, Pydantic, pandas, NumPy, SciPy, Matplotlib, OpenPyXL e xlrd |
-| Banco | PostgreSQL hospedado no Azure |
-| Produção proposta | Vercel para o front-end e dois Azure Web Apps para Java e Python |
+| Front-end | Vue 3.5, Composition API, Vite 5, Pinia 4, Vue Router 4, Axios, Tailwind CSS 4, Chart.js 4, Vue Chart.js e SheetJS |
+| Back-end | Java 21, Spring Boot 4.1.1, Spring Web MVC, Spring Security, Spring Data JPA/Hibernate, Bean Validation, JJWT 0.11.5, Lombok e PostgreSQL JDBC |
+| Ciência de dados | Python 3.12 em produção, FastAPI, Uvicorn, Pydantic 2, pandas, NumPy, SciPy, Matplotlib, OpenPyXL, xlrd e python-dotenv |
+| Banco | PostgreSQL Flexible Server no Azure |
+| Hospedagem | Vercel para Vue; Azure App Service Linux F1 para Java e Python |
 
-## URLs
+### Diferenças em relação aos modelos anexos
 
-| Recurso | Local | Produção |
-|---|---|---|
-| Front-end | `http://localhost:5173` | preencher após publicar na Vercel |
-| API Java | `http://localhost:8080` | preencher após publicar no Azure |
-| API Python | `http://localhost:8000` | preencher após publicar no Azure |
-| Health Java | `http://localhost:8080/api/health` | `<URL_JAVA>/api/health` |
-| Health Python | `http://localhost:8000/saude` | `<URL_PYTHON>/saude` |
-| Swagger Python | `http://localhost:8000/docs` | `<URL_PYTHON>/docs` |
-| ReDoc Python | `http://localhost:8000/redoc` | `<URL_PYTHON>/redoc` |
-| Banco | configurado por variáveis | PostgreSQL no Azure |
+Os arquivos fornecidos pela disciplina são referências, não uma descrição automática deste código. A versão final deste repositório possui as seguintes decisões:
 
-O FastAPI é chamado apenas pelo Java. O endpoint `/etl` exige `X-ETL-Key`; `/saude`, `/docs` e `/redoc` são públicos para verificação e documentação.
+- usa **Spring Boot 4.1.1**, embora o enunciado cite 3.5;
+- o **Java grava usuários, clientes e o JSON das análises**;
+- o FastAPI **não acessa o PostgreSQL**, portanto não usa SQLAlchemy nem psycopg;
+- não existem `main.py` ou `banco.py`; `api.py` recebe o lote e usa `limpeza.py`, `analise.py`, `insights.py` e `graficos.py`;
+- não há aprovação administrativa de contas: cadastro válido já permite login;
+- a produção está na **Azure e Vercel**, não em Render, Neon ou Railway.
+
+Documentar essas diferenças é necessário para que os READMEs sejam reproduzíveis e consistentes com o código-fonte.
+
+## Estrutura do repositório
+
+```text
+cti-run/
+├── frontend-vue/          aplicação Vue e configuração da Vercel
+│   └── src/               views, componentes, layouts, stores e serviços
+├── backend/               API Spring Boot e Maven Wrapper
+│   └── src/               código Java e testes
+├── analytics-python/      FastAPI e pipeline analítico
+├── planilhas-teste/       arquivos fictícios para testes funcionais
+├── .gitignore
+└── README.md
+```
+
+## Banco de dados
+
+O Hibernate usa `spring.jpa.hibernate.ddl-auto=update`, criando ou ajustando as tabelas mapeadas quando o back-end inicia.
+
+```mermaid
+erDiagram
+    USERS {
+        bigint id PK
+        varchar name
+        varchar email
+        varchar password
+    }
+    CLIENTES {
+        bigint id PK
+        varchar codigo_cti UK
+        varchar nome
+        varchar segmento
+        varchar nivel
+        double faixa_faturamento
+        varchar servicos_contratados
+        bigint consultor_id FK
+    }
+    CONSULTORES ||--o{ CLIENTES : atende
+    ANALISES_LOTE {
+        bigint id PK
+        timestamp gerado_em
+        text resultado
+    }
+```
+
+O fluxo principal escreve em `users`, `clientes` e `analises_lote`. O modelo Java também contém entidades para `consultores`, `contratos`, `servicos`, `insights` e `telemetrias`; elas representam a expansão do domínio, mas não possuem controllers específicos no fluxo atual.
 
 ## Pré-requisitos locais
 
-- Node.js 20 ou superior e npm.
-- JDK 21 ou superior.
-- Python 3.10 ou superior.
-- PostgreSQL acessível localmente ou no Azure.
+- Node.js 20 ou superior e npm;
+- JDK 21;
+- Maven 3.9+ ou o Maven Wrapper do repositório;
+- Python 3.10+ (produção: Python 3.12);
+- PostgreSQL local ou remoto acessível.
 
-## Configuração
+## Configuração local
 
-Crie `backend/application-local.properties` sem enviá-lo ao Git:
+### 1. Banco e Java
+
+Crie `backend/application-local.properties`. O arquivo é ignorado pelo Git:
 
 ```properties
-spring.datasource.url=jdbc:postgresql://SERVIDOR:5432/BANCO?sslmode=require
+spring.datasource.url=jdbc:postgresql://HOST:5432/BANCO?sslmode=require
 spring.datasource.username=USUARIO
 spring.datasource.password=SENHA
-api.security.token.secret=UMA_CHAVE_LONGA_E_ALEATORIA
+api.security.token.secret=CHAVE_JWT_COM_PELO_MENOS_32_CARACTERES
 app.cors.allowed-origins=http://localhost:5173
 cti.analytics.url=http://localhost:8000/etl
-cti.analytics.key=UMA_CHAVE_ETL_LOCAL
+cti.analytics.key=CHAVE_ETL_LOCAL
 ```
 
-Para outra API no front, copie `frontend-vue/.env.example` para `frontend-vue/.env` e altere `VITE_API_URL`.
+### 2. Python
+
+Copie `analytics-python/.env.example` para `analytics-python/.env`:
+
+```dotenv
+ETL_API_KEY=CHAVE_ETL_LOCAL
+```
+
+`ETL_API_KEY` e `cti.analytics.key`/`ETL_KEY` precisam ser iguais.
+
+### 3. Front-end
+
+Copie `frontend-vue/.env.example` para `frontend-vue/.env`:
+
+```dotenv
+VITE_API_URL=http://localhost:8080
+```
 
 ## Execução local
 
-A ordem recomendada é banco, Python, back-end e front-end.
+A ordem é: **PostgreSQL disponível → FastAPI → Spring Boot → Vue**.
 
-### 1. Preparar o Python
+### Terminal 1 — FastAPI
 
 ```powershell
 cd analytics-python
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-cd ..
-```
-
-Inicie o FastAPI no primeiro terminal:
-
-```powershell
-cd analytics-python
 python -m uvicorn api:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Teste `http://localhost:8000/saude` e abra `http://localhost:8000/docs`.
+Confirme `http://localhost:8000/saude` e `http://localhost:8000/docs`.
 
-### 2. Iniciar o back-end
-
-Em um novo terminal, na raiz:
+### Terminal 2 — Spring Boot
 
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Teste `http://localhost:8080/api/health`. A resposta esperada contém `"status":"ok"`.
+Confirme `http://localhost:8080/api/health`.
 
-### 3. Iniciar o front-end
-
-Em outro terminal:
+### Terminal 3 — Vue
 
 ```powershell
 cd frontend-vue
@@ -130,82 +217,78 @@ npm install
 npm run dev
 ```
 
-Acesse `http://localhost:5173`, cadastre um usuário e use uma planilha de `planilhas-teste/`.
+Acesse `http://localhost:5173`.
 
 ## Variáveis de ambiente
 
-| Variável | Serviço | Obrigatória em produção | Finalidade |
+| Variável | Serviço | Obrigatória em produção | Função |
 |---|---|---:|---|
-| `DB_URL` ou `DATABASE_URL` | Java/Azure | sim | URL JDBC `jdbc:postgresql://...` |
-| `DB_USER` ou `DB_USERNAME` | Java/Azure | sim | usuário do PostgreSQL |
-| `DB_PASSWORD` | Java/Azure | sim | senha do PostgreSQL |
-| `JWT_SECRET` ou `TOKEN_SECRET` | Java/Azure | sim | chave longa para assinar JWT |
-| `CORS_ORIGINS` ou `CORS_ALLOWED_ORIGINS` | Java/Azure | sim | URL exata da Vercel, sem `/` final |
-| `ETL_URL` | Java/Azure | sim | URL completa `<URL_PYTHON>/etl` |
-| `ETL_KEY` | Java/Azure | sim | mesma chave definida em `ETL_API_KEY` |
-| `ETL_API_KEY` | Python/Azure | sim | protege o endpoint `/etl` |
-| `TOKEN_EXPIRATION_MS` | Java/Azure | não | padrão: `604800000` |
-| `VITE_API_URL` | Vercel | sim | raiz da URL Java, sem `/api` |
+| `VITE_API_URL` | Vercel/Vue | sim | raiz da API Java, sem `/api` |
+| `DB_URL` ou `DATABASE_URL` | Java | sim | URL JDBC do PostgreSQL |
+| `DB_USER` ou `DB_USERNAME` | Java | sim | usuário do banco |
+| `DB_PASSWORD` | Java | sim | senha do banco |
+| `JWT_SECRET` ou `TOKEN_SECRET` | Java | sim | assinatura do JWT |
+| `TOKEN_EXPIRATION_MS` | Java | não | duração do token; padrão 7 dias |
+| `CORS_ORIGINS` ou `CORS_ALLOWED_ORIGINS` | Java | sim | origens permitidas, separadas por vírgula |
+| `ETL_URL` | Java | sim | URL completa do endpoint Python `/etl` |
+| `ETL_KEY` | Java | sim | chave enviada em `X-ETL-Key` |
+| `ETL_API_KEY` | Python | sim | chave esperada pelo FastAPI |
+| `PORT` | Java/Azure | automática | porta fornecida pelo ambiente |
 
-## Deploy
+Nunca versione `.env`, `application-local.properties`, senhas, chaves JWT ou chaves ETL.
 
-### Azure: Python
-
-1. Crie um Web App Linux Python 3.12 no plano gratuito F1.
-2. Configure o comando `python -m uvicorn api:app --host 0.0.0.0 --port 8000`.
-3. Na implantação, use `analytics-python/requirements.txt` e compacte o conteúdo de `analytics-python/`.
-4. Cadastre `ETL_API_KEY` com uma chave longa e confirme `/saude`, `/docs` e `/redoc`.
-
-### Azure: Java
-
-1. Crie um Web App Linux Java 21, Java SE, no mesmo plano F1.
-2. Gere e publique `backend/target/*.jar`.
-3. Cadastre banco, JWT, CORS, `ETL_URL=<URL_PYTHON>/etl` e `ETL_KEY` igual à chave do Python.
-4. Confirme `<URL_JAVA>/api/health`.
-
-### Vercel: front-end
-
-1. Importe o mesmo repositório na Vercel.
-2. Defina **Root Directory** como `frontend-vue`.
-3. Confirme framework Vite, build `npm run build` e saída `dist`.
-4. Cadastre `VITE_API_URL` com a raiz do domínio Java, sem barra final e sem acrescentar `/api`.
-5. Faça o deploy e copie a URL da Vercel.
-6. Volte ao Web App Java e altere `CORS_ORIGINS` para a URL exata da Vercel.
-7. Reinicie o Java e teste cadastro, login, upload e relatório.
-
-## Testes de entrega
+## Testes e build
 
 ```powershell
 # Front-end
-npm --prefix frontend-vue run build
+npm.cmd --prefix frontend-vue run build
 
-# Back-end
+# Back-end (requer as configurações do banco usadas pelo contexto Spring)
 cd backend
 .\mvnw.cmd test
 cd ..
 
-# Python isolado
-python analytics-python/cti_insights.py planilhas-teste/01_sucesso_completo.xlsx --saida analytics-python/relatorio-teste
-
-# API Python
-cd analytics-python
-python -m uvicorn api:app --host 127.0.0.1 --port 8000
+# Pipeline Python isolado
+python analytics-python\cti_insights.py planilhas-teste\01_sucesso_completo.xlsx --saida relatorio-teste
 ```
+
+O teste `AnalisePythonServiceTests` sobe um servidor HTTP falso e confirma o cabeçalho `X-ETL-Key`, o contrato JSON e a persistência do resultado.
+
+## Planilhas de teste
 
 | Arquivo | Resultado esperado |
 |---|---|
-| `01_sucesso_completo.xlsx` | importa, analisa e abre o relatório |
-| `02_dados_faltando.xlsx` | mostra campos e linhas ausentes; não importa |
-| `03_dados_inconsistentes.xlsx` | mostra nível, faturamento ou duplicidade inválidos |
-| `04_colunas_incorretas.xlsx` | informa as colunas obrigatórias ausentes |
-| `05_planilha_vazia.xlsx` | informa que a planilha está vazia |
-| `06_formato_nao_permitido.csv` | rejeita o formato |
-| `07_arquivo_renomeado.xlsx` | rejeita porque a assinatura não é de Excel |
+| `01_sucesso_completo.xlsx` | importa, analisa e abre `/relatorios` |
+| `02_dados_faltando.xlsx` | informa campos obrigatórios ausentes |
+| `03_dados_inconsistentes.xlsx` | informa níveis, valores ou duplicidades inválidos |
+| `04_colunas_incorretas.xlsx` | informa colunas obrigatórias ausentes |
+| `05_planilha_vazia.xlsx` | informa que não existem registros |
+| `06_formato_nao_permitido.csv` | rejeita porque o site aceita somente Excel |
+| `07_arquivo_renomeado.xlsx` | rejeita porque a assinatura binária não é de Excel |
+
+Use apenas dados fictícios. Reimportar `01_sucesso_completo.xlsx` sem trocar os códigos gera conflito, pois `codigoCTI` é único no banco.
+
+## Deploy resumido
+
+1. FastAPI: Azure Web App Linux/Python 3.12, `analytics-python/`, startup `python -m uvicorn api:app --host 0.0.0.0 --port 8000`.
+2. Java: Azure Web App Linux/Java SE 21, publicação do JAR gerado em `backend/target/`.
+3. Vue: Vercel com Root Directory `frontend-vue`, build `npm run build` e saída `dist`.
+4. Configure `ETL_KEY` = `ETL_API_KEY`, `ETL_URL=<URL_PYTHON>/etl`, `VITE_API_URL=<URL_JAVA>` e `CORS_ORIGINS=<URL_VERCEL>`.
+
+Detalhes de deploy e manutenção estão nos READMEs de cada camada.
 
 ## Segurança e manutenção
 
-- Senhas de usuários são armazenadas com BCrypt.
-- Rotas privadas exigem JWT e o token é enviado automaticamente pelo Axios.
-- O front melhora a experiência, mas o servidor repete as validações críticas: nunca confie apenas no cliente.
-- Credenciais ficam em variáveis de ambiente e arquivos locais ignorados pelo Git.
-- Use somente dados fictícios ou autorizados.
+- senhas de usuários são armazenadas com BCrypt;
+- a API usa sessão stateless e JWT em `Authorization: Bearer <token>`;
+- o servidor repete validações críticas: **never trust the client**;
+- o FastAPI compara a chave interna com `secrets.compare_digest`;
+- CORS aceita apenas as origens configuradas;
+- o Axios encerra a sessão somente quando um token autenticado deixa de ser aceito;
+- `ddl-auto=update` é adequado ao contexto acadêmico; uma evolução de produção deve usar Flyway ou Liquibase.
+
+## Documentação por camada
+
+- [Front-end Vue](frontend-vue/README.md)
+- [Back-end Java](backend/README.md)
+- [Ciência de dados / FastAPI](analytics-python/README.md)

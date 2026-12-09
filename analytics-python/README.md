@@ -2,6 +2,12 @@
 
 Camada responsável por padronizar os dados, calcular estatísticas descritivas, executar testes estatísticos, produzir insights e gerar gráficos.
 
+- **Produção:** [https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net](https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net)
+- **Health check:** [GET /saude](https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net/saude)
+- **Swagger:** [GET /docs](https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net/docs)
+- **ReDoc:** [GET /redoc](https://ctirun-analytics-python-dybgaehjb6a8dyds.chilecentral-01.azurewebsites.net/redoc)
+- **Local:** `http://localhost:8000`
+
 ## Stack real
 
 - Python 3.10 ou superior.
